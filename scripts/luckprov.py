@@ -41,10 +41,14 @@ def status_of(tok):
     return "återställt" if tok and "[" in tok else "ej återställt" if (tok is None or tok == "...") else "oklart"
 
 
-def read_stone(r, items, own_d=False, name_scale=1.0):
+def read_stone(r, items, own_d=False, name_scale=1.0, formel_inputs=False):
     """Fill the stone's gaps (items: [(groups, gap, carved word, Rundata token)]) with the app's model; one row per gap.
     own_d: the carver's own divider rate (rl.stone_divider_rate over all the stone's sections) instead of the corpus rate.
-    name_scale: a factor on composed names (§) while the gaps are filled."""
+    name_scale: a factor on composed names (§) while the gaps are filled.
+    formel_inputs: each row also gets what the formula model (src/runlm_formel.py, textmodel-25 candidate) needs: the
+    gap's whole word distribution (words_full), the lost runes of its span (n_lost_span), and the model's reading of the
+    text with the app's fillings, as in scripts/runlm_restore_test.py (ctx: [(word, posterior)], gap_ix: the gap's
+    word in it). Off by default; the other fields are the same either way."""
     b = tm.bundle(tm.fold_of(r["signum"]))
     m = b["model"]
     site = (float(r["lat"]), float(r["lon"])) if r.get("lat") is not None and r.get("lon") is not None else None
@@ -89,6 +93,13 @@ def read_stone(r, items, own_d=False, name_scale=1.0):
                 fits = [(p_, f_) for f_, p_, w_ in det.get(n_i, []) if w_ and w_ != "<unk>" and m.lemma(w_) == lm]
                 if fits:
                     best[sp] = max(fits)[1]
+        if formel_inputs:  # the text with the app's fillings, read as in the masking test (decode, with the lost runes left)
+            filled = list(work)
+            for sp_ in sorted(best, key=lambda x: (-x[0], -x[1])):
+                filled[sp_[0]] = filled[sp_[0]][:sp_[1]] + best[sp_] + filled[sp_[0]][sp_[2]:]
+            parts_, sg_ = rl.split_lost(filled)
+            _, path_, _, _ = rl.decode(m, parts_, sg_, d=dr)
+            ctx_ = [[w_, round(q_, 4)] for _, _, w_, q_ in path_]
         for _, gap, w, tok in ys:
             sp = member.get(gap)
             if sp not in best:
@@ -109,6 +120,11 @@ def read_stone(r, items, own_d=False, name_scale=1.0):
                          "alts": [(ww, round(pp, 3)) for ww, pp in list(words.items())[:5]],
                          "rundata": tok, "status": status_of(tok), "agrees": agrees,
                          "reading": combos[0][2], "p_reading": round(combos[0][1], 4), "div_rate": dr})
+            if formel_inputs:
+                at = sum(len(x.replace("?", "")) for x in filled[:gap[0]]) + len(filled[gap[0]][:gap[1]].replace("?", ""))
+                ix = next((i_ for i_, (a_, b_, _, _) in enumerate(path_) if a_ <= at < b_), None)
+                rows[-1].update({"words_full": dict(words), "n_lost_span": n_lost[sp], "ctx": ctx_ if ix is not None else [],
+                                 "gap_ix": ix if ix is not None else 0})
     return rows
 
 

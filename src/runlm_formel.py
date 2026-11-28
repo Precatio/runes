@@ -261,9 +261,21 @@ def rerank_fold(test_rows, sim_rows, train_recs, groups, feats, l2, same_word):
     """Vikterna skattas på de simulerade luckorna (sim_rows, med fältet grp: gruppens index i groups), med platsmodell
     och kongruens räknade utan gruppens stenar; sedan omrangordnas provets luckor med räkningarna ur hela
     träningen (train_recs). Inget från provstenarna används: train_recs och groups får inte innehålla dem."""
+    counts, beta, meta = fit_fold({x["sig"] for x in test_rows}, sim_rows, train_recs, groups, feats, l2)
+    for x in test_rows:
+        w10 = x.get("words10") or []
+        q = rerank_probs(counts.features(w10, x["ctx"], x["gap_ix"]), beta) if w10 else np.array([])
+        apply(x, q, same_word)
+    return meta
+
+
+def fit_fold(test_signa, sim_rows, train_recs, groups, feats, l2):
+    """Vikterna β ur de simulerade luckorna (som i rerank_fold) och räkningarna ur hela träningen, för att omrangordna
+    provluckor (test_signa: provstenarna, som inte får finnas bland träningens texter eller grupperna). Ger (counts,
+    β, beskrivning); scripts/runlm_documented_test.py --formel använder den för de dokumenterade luckorna."""
     counts = Counts(train_recs)
     # the leak rule: no test stone among the texts counted, nor among the stones of the simulated gaps
-    assert not {x["sig"] for x in test_rows} & counts.signa, "en provsten bland träningens texter"
+    assert not set(test_signa) & counts.signa, "en provsten bland träningens texter"
     assert all(set(sigs) <= counts.signa for sigs in groups), "en simulerad lucka utanför träningsstenarna"
     assert all(x["sig"] in groups[x["grp"]] for x in sim_rows), "en simulerad lucka utanför sin grupp"
     inner = {g: Counts([r for r in train_recs if r["signum"] not in set(sigs)]) for g, sigs in enumerate(groups)}
@@ -276,10 +288,6 @@ def rerank_fold(test_rows, sim_rows, train_recs, groups, feats, l2, same_word):
         n_reach += 1
         data.append((inner[x["grp"]].features(w10, x["ctx"], x["gap_ix"]), y))
     beta = fit(data, feats, l2)
-    for x in test_rows:
-        w10 = x.get("words10") or []
-        q = rerank_probs(counts.features(w10, x["ctx"], x["gap_ix"]), beta) if w10 else np.array([])
-        apply(x, q, same_word)
-    return {"beta": [round(float(b), 6) for b in beta], "n_sim": len(sim_rows), "n_sim_reachable": n_reach,
+    return counts, beta, {"beta": [round(float(b), 6) for b in beta], "n_sim": len(sim_rows), "n_sim_reachable": n_reach,
             "formula_words": counts.formula, "p_plural": round(counts.p_plural, 4),
             "agree_counts": {ev: [c[0], c[1]] for ev, c in sorted(counts.agr.items())}}

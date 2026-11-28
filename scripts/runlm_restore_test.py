@@ -74,7 +74,9 @@ ap.add_argument("--formel_sim", type=int, default=40, help="formelmodellen: sten
 ap.add_argument("--formel_cache", default=None, help="formelmodellen: fil med luckornas indata (appens förslag, läsningen); "
                                                      "finns den används den i stället för att köra modellen, annars skrivs den")
 ap.add_argument("--out", default=None)
-args = ap.parse_args()
+# imported (scripts.runlm_documented_test --formel uses its simulated gaps): the defaults, set by the importer;
+# the run itself (below) only as a script
+args = ap.parse_args() if __name__ == "__main__" else ap.parse_args([])
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MALT = "DR NOR1988;5"
@@ -270,121 +272,122 @@ def infl_sets(mm):
     return tforms, tkeys, sorted(ending_alternations(tforms, mm.lemma_base)[0])
 
 
-# the formula model's inputs can be kept and reused: only the reranking differs between its settings
-CACHE_SKIP = {"formel", "formel_l2", "out", "formel_cache"}
-SIGNATURE = {a_: v_ for a_, v_ in sorted(vars(args).items()) if a_ not in CACHE_SKIP}
-cached = None
-if args.formel and args.formel_cache and os.path.exists(args.formel_cache):
-    cached = json.load(open(args.formel_cache))
-    if cached["signature"] != SIGNATURE:
-        sys.exit(f"{args.formel_cache} gjordes med andra flaggor: {cached['signature']} – ta bort filen eller ändra flaggorna")
-    print(f"formelmodellen: luckornas indata ur {args.formel_cache}", file=sys.stderr, flush=True)
+if __name__ == "__main__":
+    # the formula model's inputs can be kept and reused: only the reranking differs between its settings
+    CACHE_SKIP = {"formel", "formel_l2", "out", "formel_cache"}
+    SIGNATURE = {a_: v_ for a_, v_ in sorted(vars(args).items()) if a_ not in CACHE_SKIP}
+    cached = None
+    if args.formel and args.formel_cache and os.path.exists(args.formel_cache):
+        cached = json.load(open(args.formel_cache))
+        if cached["signature"] != SIGNATURE:
+            sys.exit(f"{args.formel_cache} gjordes med andra flaggor: {cached['signature']} – ta bort filen eller ändra flaggorna")
+        print(f"formelmodellen: luckornas indata ur {args.formel_cache}", file=sys.stderr, flush=True)
 
-rows = []
-INFL_STATS = {}
-FORMEL = {}
-CACHE = {"signature": SIGNATURE, "folds": {}}
-t0 = time.time()
-for k in folds:
-    test = cands[k::K]
-    tset = {r["signum"] for r, _ in test}
-    train_recs = [r for r in V if r["signum"] not in tset]
-    if cached is not None:
-        fold_rows, sim_rows, sgroups = (cached["folds"][str(k)][x] for x in ("rows", "sim", "groups"))
-    else:
-        m = make_model(train_recs, tset)
-        infl = infl_sets(m)
-        if args.infl:
-            INFL_STATS[k] = m.infl_stats
-            print(f"veck {k}: böjningslagret {m.infl_stats}", file=sys.stderr, flush=True)
-        fold_rows = []
-        for i_, (r, (groups, gw)) in enumerate(test[:args.max_stones] if args.max_stones else test, 1):
-            if i_ == 1 or i_ % 10 == 0 or i_ == len(test):  # progress: the fold runs for hours and wrote nothing until done (tm21)
-                print(f"veck {k}: sten {i_} av {len(test)} ({r['signum']}), {time.time() - t0:.0f} s", file=sys.stderr, flush=True)
-            gaps = draw(groups, gw, rng, trace_rng)
-            if args.sigs is not None and r["signum"] not in args.sigs:
-                continue  # its gaps are drawn all the same, so that the chosen stones get the gaps of the whole run
-            for gap in gaps:
-                row = fill_gap(m, r, groups, *gap, infl, formel_inputs=bool(args.formel))
-                if row is not None:
-                    fold_rows.append(row)
-        sim_rows, sgroups = [], []
+    rows = []
+    INFL_STATS = {}
+    FORMEL = {}
+    CACHE = {"signature": SIGNATURE, "folds": {}}
+    t0 = time.time()
+    for k in folds:
+        test = cands[k::K]
+        tset = {r["signum"] for r, _ in test}
+        train_recs = [r for r in V if r["signum"] not in tset]
+        if cached is not None:
+            fold_rows, sim_rows, sgroups = (cached["folds"][str(k)][x] for x in ("rows", "sim", "groups"))
+        else:
+            m = make_model(train_recs, tset)
+            infl = infl_sets(m)
+            if args.infl:
+                INFL_STATS[k] = m.infl_stats
+                print(f"veck {k}: böjningslagret {m.infl_stats}", file=sys.stderr, flush=True)
+            fold_rows = []
+            for i_, (r, (groups, gw)) in enumerate(test[:args.max_stones] if args.max_stones else test, 1):
+                if i_ == 1 or i_ % 10 == 0 or i_ == len(test):  # progress: the fold runs for hours and wrote nothing until done (tm21)
+                    print(f"veck {k}: sten {i_} av {len(test)} ({r['signum']}), {time.time() - t0:.0f} s", file=sys.stderr, flush=True)
+                gaps = draw(groups, gw, rng, trace_rng)
+                if args.sigs is not None and r["signum"] not in args.sigs:
+                    continue  # its gaps are drawn all the same, so that the chosen stones get the gaps of the whole run
+                for gap in gaps:
+                    row = fill_gap(m, r, groups, *gap, infl, formel_inputs=bool(args.formel))
+                    if row is not None:
+                        fold_rows.append(row)
+            sim_rows, sgroups = [], []
+            if args.formel:
+                # simulated gaps in the fold's training stones, for the reranker's weights: each group of stones is kept
+                # out of its own model (as the test stones are), the gaps are drawn as in the test with their own
+                # generators; nothing from the test stones (they are neither in the groups nor in any model here)
+                del m
+                m = None
+                train_c = [(r, g) for r, g in cands if r["signum"] not in tset]
+                sgroups = formel.sim_groups([r["signum"] for r, _ in train_c], args.formel_groups, args.formel_sim, seed=2500 + k)
+                by_sig = dict((r["signum"], (r, g)) for r, g in train_c)
+                for gi_, sigs in enumerate(sgroups):
+                    held = set(sigs)
+                    assert not held & tset
+                    mi = make_model([r for r in train_recs if r["signum"] not in held], tset | held)
+                    infl_i = infl_sets(mi)
+                    srng, strng = random.Random(2600 + 10 * k + gi_), random.Random(2700 + 10 * k + gi_)
+                    for i_, sg in enumerate(sigs, 1):
+                        r, (groups, gw) = by_sig[sg]
+                        if i_ == 1 or i_ % 10 == 0:
+                            print(f"veck {k}: simulerade luckor, grupp {gi_ + 1} av {len(sgroups)}, sten {i_} av {len(sigs)}, "
+                                  f"{time.time() - t0:.0f} s", file=sys.stderr, flush=True)
+                        for gap in draw(groups, gw, srng, strng):
+                            row = fill_gap(mi, r, groups, *gap, infl_i, formel_inputs=True)
+                            if row is not None:
+                                sim_rows.append({x: row[x] for x in ("sig", "kind", "n", "gold_word", "is_name", "word", "word_ok",
+                                                                     "p_word", "words10", "ctx", "gap_ix")} | {"grp": gi_})
+                    del mi
+            CACHE["folds"][str(k)] = {"rows": fold_rows, "sim": sim_rows, "groups": sgroups}
         if args.formel:
-            # simulated gaps in the fold's training stones, for the reranker's weights: each group of stones is kept
-            # out of its own model (as the test stones are), the gaps are drawn as in the test with their own
-            # generators; nothing from the test stones (they are neither in the groups nor in any model here)
-            del m
-            m = None
-            train_c = [(r, g) for r, g in cands if r["signum"] not in tset]
-            sgroups = formel.sim_groups([r["signum"] for r, _ in train_c], args.formel_groups, args.formel_sim, seed=2500 + k)
-            by_sig = dict((r["signum"], (r, g)) for r, g in train_c)
-            for gi_, sigs in enumerate(sgroups):
-                held = set(sigs)
-                assert not held & tset
-                mi = make_model([r for r in train_recs if r["signum"] not in held], tset | held)
-                infl_i = infl_sets(mi)
-                srng, strng = random.Random(2600 + 10 * k + gi_), random.Random(2700 + 10 * k + gi_)
-                for i_, sg in enumerate(sigs, 1):
-                    r, (groups, gw) = by_sig[sg]
-                    if i_ == 1 or i_ % 10 == 0:
-                        print(f"veck {k}: simulerade luckor, grupp {gi_ + 1} av {len(sgroups)}, sten {i_} av {len(sigs)}, "
-                              f"{time.time() - t0:.0f} s", file=sys.stderr, flush=True)
-                    for gap in draw(groups, gw, srng, strng):
-                        row = fill_gap(mi, r, groups, *gap, infl_i, formel_inputs=True)
-                        if row is not None:
-                            sim_rows.append({x: row[x] for x in ("sig", "kind", "n", "gold_word", "is_name", "word", "word_ok",
-                                                                 "p_word", "words10", "ctx", "gap_ix")} | {"grp": gi_})
-                del mi
-        CACHE["folds"][str(k)] = {"rows": fold_rows, "sim": sim_rows, "groups": sgroups}
+            FORMEL[k] = formel.rerank_fold(fold_rows, sim_rows, train_recs, sgroups, args.formel, args.formel_l2, same_word)
+            ch = [x for x in fold_rows if x["formel_changed"]]
+            print(f"veck {k}: formelmodellen β {FORMEL[k]['beta']} ur {FORMEL[k]['n_sim_reachable']} nåbara simulerade luckor "
+                  f"(av {FORMEL[k]['n_sim']}); valet ändrat i {len(ch)} luckor: vunna {sum(x['word_ok_formel'] and not x['word_ok'] for x in ch)}, "
+                  f"förlorade {sum(x['word_ok'] and not x['word_ok_formel'] for x in ch)}", file=sys.stderr, flush=True)
+        rows.extend(fold_rows)
+        print(f"del {k + 1} klar efter {time.time() - t0:.0f} s; {len(rows)} luckor", flush=True)
+
+    if args.formel and args.formel_cache and cached is None:
+        for f_ in CACHE["folds"].values():  # the inputs only: the reranker's fields are made anew from them
+            f_["rows"] = [{x: v_ for x, v_ in row.items() if x not in formel.OUTPUT_FIELDS} for row in f_["rows"]]
+        json.dump(CACHE, open(args.formel_cache, "w"), ensure_ascii=False)
+
+    out = {"n": len(rows), "infl": {"lam": args.infl, "min": args.infl_min, "mu": args.infl_mu, "smooth": args.infl_smooth,
+                                     "stats": INFL_STATS}, "args": vars(args)}
     if args.formel:
-        FORMEL[k] = formel.rerank_fold(fold_rows, sim_rows, train_recs, sgroups, args.formel, args.formel_l2, same_word)
-        ch = [x for x in fold_rows if x["formel_changed"]]
-        print(f"veck {k}: formelmodellen β {FORMEL[k]['beta']} ur {FORMEL[k]['n_sim_reachable']} nåbara simulerade luckor "
-              f"(av {FORMEL[k]['n_sim']}); valet ändrat i {len(ch)} luckor: vunna {sum(x['word_ok_formel'] and not x['word_ok'] for x in ch)}, "
-              f"förlorade {sum(x['word_ok'] and not x['word_ok_formel'] for x in ch)}", file=sys.stderr, flush=True)
-    rows.extend(fold_rows)
-    print(f"del {k + 1} klar efter {time.time() - t0:.0f} s; {len(rows)} luckor", flush=True)
-
-if args.formel and args.formel_cache and cached is None:
-    for f_ in CACHE["folds"].values():  # the inputs only: the reranker's fields are made anew from them
-        f_["rows"] = [{x: v_ for x, v_ in row.items() if x not in formel.OUTPUT_FIELDS} for row in f_["rows"]]
-    json.dump(CACHE, open(args.formel_cache, "w"), ensure_ascii=False)
-
-out = {"n": len(rows), "infl": {"lam": args.infl, "min": args.infl_min, "mu": args.infl_mu, "smooth": args.infl_smooth,
-                                 "stats": INFL_STATS}, "args": vars(args)}
-if args.formel:
-    out["formel"] = {"features": args.formel, "l2": args.formel_l2, "groups": args.formel_groups, "per_group": args.formel_sim,
-                     "cache": args.formel_cache, "per_veck": FORMEL,
-                     "plan": "analysplaner/2026-11-28-formelmodellen-tm25.md (sha eb6d6962)"}
-for kind in ("inne i ord", "helt ord"):
-    xs = [x for x in rows if x["kind"] == kind]
-    by_n = {}
-    for n in sorted({x["n"] for x in xs}):
-        ys = [x for x in xs if x["n"] == n]
-        by_n[n] = {"n": len(ys), "top1": sum(x["rank"] == 1 for x in ys) / len(ys),
-                   "top3": sum(1 for x in ys if x["rank"] and x["rank"] <= 3) / len(ys)}
-    rel = []
-    for lo, hi in ((0, 0.5), (0.5, 0.8), (0.8, 0.95), (0.95, 1.01)):
-        ys = [x for x in xs if lo <= x["p_top"] < hi]
-        rel.append({"lo": lo, "hi": min(hi, 1), "n": len(ys), "p": sum(x["p_top"] for x in ys) / max(1, len(ys)),
-                    "acc": sum(x["rank"] == 1 for x in ys) / max(1, len(ys))})
-    out[kind] = {"n": len(xs), "word": sum(x["word_ok"] for x in xs) / max(1, len(xs)),
-                 "top1": sum(x["rank"] == 1 for x in xs) / max(1, len(xs)),
-                 "top3": sum(1 for x in xs if x["rank"] and x["rank"] <= 3) / max(1, len(xs)),
-                 "missing": sum(1 for x in xs if x["rank"] is None) / max(1, len(xs)), "by_n": by_n, "reliability": rel}
-    print(f"[{kind}] {len(xs)} luckor: rätt ord {out[kind]['word']:.1%}; rätt runor {out[kind]['top1']:.1%}, bland tre första {out[kind]['top3']:.1%}, "
-          f"rätt fyllnad saknas bland kandidaterna {out[kind]['missing']:.1%}")
-    print("   efter antal runor:", {n: f"{v['top1']:.0%}/{v['top3']:.0%} (n={v['n']})" for n, v in by_n.items()})
-    print("   säkerhet → träff:", [(f"{c['p']:.2f}", f"{c['acc']:.2f}", c["n"]) for c in rel])
-    relw = []
-    for lo, hi in ((0, 0.5), (0.5, 0.8), (0.8, 0.95), (0.95, 1.01)):
-        ys = [x for x in xs if lo <= x.get("p_word", 0) < hi]
-        relw.append({"lo": lo, "hi": min(hi, 1), "n": len(ys), "p": sum(x["p_word"] for x in ys) / max(1, len(ys)),
-                     "acc": sum(x["word_ok"] for x in ys) / max(1, len(ys))})
-    out[kind]["reliability_word"] = relw
-    out[kind]["by_object"] = by_object(xs, lambda x: x["sig"], {
-        "word": lambda ys: sum(y["word_ok"] for y in ys) / len(ys), "top1": lambda ys: sum(y["rank"] == 1 for y in ys) / len(ys)}, recs=V)
-    print_by_object(f"   [{kind}]", out[kind]["by_object"])
-    print("   ordets säkerhet → rätt ord:", [(f"{c['p']:.2f}", f"{c['acc']:.2f}", c["n"]) for c in relw])
-out["rows"] = rows
-json.dump(out, open(args.out or os.path.join(ROOT, "utdata", "Malt", "runlm_ifyllning.json"), "w"), ensure_ascii=False, indent=1)
+        out["formel"] = {"features": args.formel, "l2": args.formel_l2, "groups": args.formel_groups, "per_group": args.formel_sim,
+                         "cache": args.formel_cache, "per_veck": FORMEL,
+                         "plan": "analysplaner/2026-11-28-formelmodellen-tm25.md (sha eb6d6962)"}
+    for kind in ("inne i ord", "helt ord"):
+        xs = [x for x in rows if x["kind"] == kind]
+        by_n = {}
+        for n in sorted({x["n"] for x in xs}):
+            ys = [x for x in xs if x["n"] == n]
+            by_n[n] = {"n": len(ys), "top1": sum(x["rank"] == 1 for x in ys) / len(ys),
+                       "top3": sum(1 for x in ys if x["rank"] and x["rank"] <= 3) / len(ys)}
+        rel = []
+        for lo, hi in ((0, 0.5), (0.5, 0.8), (0.8, 0.95), (0.95, 1.01)):
+            ys = [x for x in xs if lo <= x["p_top"] < hi]
+            rel.append({"lo": lo, "hi": min(hi, 1), "n": len(ys), "p": sum(x["p_top"] for x in ys) / max(1, len(ys)),
+                        "acc": sum(x["rank"] == 1 for x in ys) / max(1, len(ys))})
+        out[kind] = {"n": len(xs), "word": sum(x["word_ok"] for x in xs) / max(1, len(xs)),
+                     "top1": sum(x["rank"] == 1 for x in xs) / max(1, len(xs)),
+                     "top3": sum(1 for x in xs if x["rank"] and x["rank"] <= 3) / max(1, len(xs)),
+                     "missing": sum(1 for x in xs if x["rank"] is None) / max(1, len(xs)), "by_n": by_n, "reliability": rel}
+        print(f"[{kind}] {len(xs)} luckor: rätt ord {out[kind]['word']:.1%}; rätt runor {out[kind]['top1']:.1%}, bland tre första {out[kind]['top3']:.1%}, "
+              f"rätt fyllnad saknas bland kandidaterna {out[kind]['missing']:.1%}")
+        print("   efter antal runor:", {n: f"{v['top1']:.0%}/{v['top3']:.0%} (n={v['n']})" for n, v in by_n.items()})
+        print("   säkerhet → träff:", [(f"{c['p']:.2f}", f"{c['acc']:.2f}", c["n"]) for c in rel])
+        relw = []
+        for lo, hi in ((0, 0.5), (0.5, 0.8), (0.8, 0.95), (0.95, 1.01)):
+            ys = [x for x in xs if lo <= x.get("p_word", 0) < hi]
+            relw.append({"lo": lo, "hi": min(hi, 1), "n": len(ys), "p": sum(x["p_word"] for x in ys) / max(1, len(ys)),
+                         "acc": sum(x["word_ok"] for x in ys) / max(1, len(ys))})
+        out[kind]["reliability_word"] = relw
+        out[kind]["by_object"] = by_object(xs, lambda x: x["sig"], {
+            "word": lambda ys: sum(y["word_ok"] for y in ys) / len(ys), "top1": lambda ys: sum(y["rank"] == 1 for y in ys) / len(ys)}, recs=V)
+        print_by_object(f"   [{kind}]", out[kind]["by_object"])
+        print("   ordets säkerhet → rätt ord:", [(f"{c['p']:.2f}", f"{c['acc']:.2f}", c["n"]) for c in relw])
+    out["rows"] = rows
+    json.dump(out, open(args.out or os.path.join(ROOT, "utdata", "Malt", "runlm_ifyllning.json"), "w"), ensure_ascii=False, indent=1)

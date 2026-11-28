@@ -1,0 +1,44 @@
+{
+ "plan": "analysplaner/2026-11-28-formelmodellen-tm25.md (sha eb6d6962)",
+ "folds": [
+  0,
+  1,
+  2,
+  3,
+  4
+ ],
+ "app": {
+  "gaps": 361,
+  "right": 252,
+  "sure_n": 158,
+  "sure_errors": 2
+ },
+ "formel": {
+  "gaps": 361,
+  "right": 255,
+  "sure_n": 141,
+  "sure_errors": 2
+ },
+ "formel_q": {
+  "gaps": 361,
+  "right": 253,
+  "sure_n": 141,
+  "sure_errors": 2
+ },
+ "formel_q_gap": {
+  "gaps": 361,
+  "right": 253,
+  "sure_n": 139,
+  "sure_errors": 2
+ },
+ "won": 6,
+ "lost": 3,
+ "changed": 23,
+ "reachable": 302,
+ "beta0_differs": 0,
+ "criterion": {
+  "right_min": 252,
+  "sure_errors_max": 2,
+  "holds": true
+ }
+}

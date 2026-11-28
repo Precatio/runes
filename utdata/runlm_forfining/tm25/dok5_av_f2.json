@@ -1,0 +1,3043 @@
+{
+ "fold": 2,
+ "rows": [
+  {
+   "sig": "Ög 225",
+   "kind": "runsten",
+   "carved": "---ur",
+   "lost": 3,
+   "truth": "faþ",
+   "fill": "faþ",
+   "rune_ok": true,
+   "word": "faður",
+   "gold_word": "faður",
+   "word_ok": true,
+   "p": 0.9158,
+   "p_model": 0.9919,
+   "div_rate": 0.8046001546941367,
+   "alts": [
+    [
+     "faður",
+     0.992
+    ],
+    [
+     "moður",
+     0.004
+    ],
+    [
+     "dottur",
+     0.002
+    ],
+    [
+     "broður",
+     0.002
+    ],
+    [
+     "sazur",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Ög 240",
+   "kind": "annan sten",
+   "carved": "-una",
+   "lost": 1,
+   "truth": "t",
+   "fill": "t",
+   "rune_ok": true,
+   "word": "tunna",
+   "gold_word": "tunna",
+   "word_ok": true,
+   "p": 0.4105,
+   "p_model": 0.6949,
+   "div_rate": 0.8560041251486025,
+   "alts": [
+    [
+     "tunna",
+     0.695
+    ],
+    [
+     "kona",
+     0.151
+    ],
+    [
+     "runa",
+     0.072
+    ],
+    [
+     "suna",
+     0.056
+    ],
+    [
+     "iona",
+     0.01
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 8",
+   "kind": "runsten",
+   "carved": "si-",
+   "lost": 1,
+   "truth": "n",
+   "fill": "n",
+   "rune_ok": true,
+   "word": "sinn",
+   "gold_word": "sinn",
+   "word_ok": true,
+   "p": 0.9714,
+   "p_model": 0.9946,
+   "div_rate": 0.8112152673145607,
+   "alts": [
+    [
+     "sinn",
+     0.995
+    ],
+    [
+     "§sigbiorna",
+     0.005
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "sem",
+     0.0
+    ],
+    [
+     "sæfa",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 22",
+   "kind": "runsten",
+   "carved": "kar-",
+   "lost": 1,
+   "truth": "a",
+   "fill": "a",
+   "rune_ok": true,
+   "word": "gæra",
+   "gold_word": "gæra",
+   "word_ok": true,
+   "p": 0.955,
+   "p_model": 0.9899,
+   "div_rate": 0.9649245683457683,
+   "alts": [
+    [
+     "gæra",
+     0.99
+    ],
+    [
+     "gærðu",
+     0.01
+    ],
+    [
+     "karl",
+     0.0
+    ],
+    [
+     "grim",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 22",
+   "kind": "runsten",
+   "carved": "sti-",
+   "lost": 1,
+   "truth": "n",
+   "fill": "n",
+   "rune_ok": true,
+   "word": "stæin",
+   "gold_word": "stæin",
+   "word_ok": true,
+   "p": 0.9983,
+   "p_model": 1.0,
+   "div_rate": 0.9649245683457683,
+   "alts": [
+    [
+     "stæin",
+     1.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "staf",
+     0.0
+    ],
+    [
+     "stiu",
+     0.0
+    ],
+    [
+     "steig",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 22",
+   "kind": "runsten",
+   "carved": "s-n",
+   "lost": 1,
+   "truth": "i",
+   "fill": "i",
+   "rune_ok": true,
+   "word": "sinn",
+   "gold_word": "sinn",
+   "word_ok": true,
+   "p": 0.9998,
+   "p_model": 1.0,
+   "div_rate": 0.9649245683457683,
+   "alts": [
+    [
+     "sinn",
+     1.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "syni",
+     0.0
+    ],
+    [
+     "mann",
+     0.0
+    ],
+    [
+     "span",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 139",
+   "kind": "runsten",
+   "carved": "-uk",
+   "lost": 1,
+   "truth": "a",
+   "fill": "a",
+   "rune_ok": true,
+   "word": "ok",
+   "gold_word": "ok",
+   "word_ok": true,
+   "p": 0.9042,
+   "p_model": 0.9654,
+   "div_rate": 0.7765533514023835,
+   "alts": [
+    [
+     "ok",
+     0.965
+    ],
+    [
+     "tok",
+     0.016
+    ],
+    [
+     "lok",
+     0.008
+    ],
+    [
+     "§bugg",
+     0.003
+    ],
+    [
+     "hrygg",
+     0.003
+    ]
+   ],
+   "alts_ok": [
+    true,
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 171",
+   "kind": "annan sten",
+   "carved": "inkifa-tr",
+   "lost": 1,
+   "truth": "s",
+   "fill": "s",
+   "rune_ok": true,
+   "word": "ingifastr",
+   "gold_word": "ingifastr",
+   "word_ok": true,
+   "p": 0.9995,
+   "p_model": 1.0,
+   "div_rate": 0.819119173535317,
+   "alts": [
+    [
+     "ingifastr",
+     1.0
+    ],
+    [
+     "fæitr",
+     0.0
+    ],
+    [
+     "uddr",
+     0.0
+    ],
+    [
+     "gefialdr",
+     0.0
+    ],
+    [
+     "øyndr",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 171",
+   "kind": "annan sten",
+   "carved": "l-t",
+   "lost": 1,
+   "truth": "i",
+   "fill": "i",
+   "rune_ok": true,
+   "word": "let",
+   "gold_word": "let",
+   "word_ok": true,
+   "p": 0.9998,
+   "p_model": 1.0,
+   "div_rate": 0.819119173535317,
+   "alts": [
+    [
+     "let",
+     1.0
+    ],
+    [
+     "lund",
+     0.0
+    ],
+    [
+     "lát",
+     0.0
+    ],
+    [
+     "land",
+     0.0
+    ],
+    [
+     "rest",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 176",
+   "kind": "runsten",
+   "carved": "bas-",
+   "lost": 1,
+   "truth": "t",
+   "fill": "i",
+   "rune_ok": false,
+   "word": "basi",
+   "gold_word": "bæzt",
+   "word_ok": false,
+   "p": 0.3889,
+   "p_model": 0.59,
+   "div_rate": 0.47140995701397476,
+   "alts": [
+    [
+     "basi",
+     0.59
+    ],
+    [
+     "bæzt",
+     0.388
+    ],
+    [
+     "§basr",
+     0.017
+    ],
+    [
+     "§bass",
+     0.003
+    ],
+    [
+     "§basu",
+     0.001
+    ]
+   ],
+   "alts_ok": [
+    false,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 220",
+   "kind": "annan sten",
+   "carved": "a-k",
+   "lost": 1,
+   "truth": "u",
+   "fill": "u",
+   "rune_ok": true,
+   "word": "ok",
+   "gold_word": "ok",
+   "word_ok": true,
+   "p": 0.9955,
+   "p_model": 0.9998,
+   "div_rate": 0.9565718060536751,
+   "alts": [
+    [
+     "ok",
+     1.0
+    ],
+    [
+     "iak",
+     0.0
+    ],
+    [
+     "§asgæ",
+     0.0
+    ],
+    [
+     "§ang",
+     0.0
+    ],
+    [
+     "aik",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 220",
+   "kind": "annan sten",
+   "carved": "-hkua",
+   "lost": 1,
+   "truth": "a",
+   "fill": "a",
+   "rune_ok": true,
+   "word": "haggva",
+   "gold_word": "haggva",
+   "word_ok": true,
+   "p": 0.9992,
+   "p_model": 1.0,
+   "div_rate": 0.9565718060536751,
+   "alts": [
+    [
+     "haggva",
+     1.0
+    ],
+    [
+     "í",
+     0.0
+    ],
+    [
+     "a",
+     0.0
+    ],
+    [
+     "er",
+     0.0
+    ],
+    [
+     "æi",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 306",
+   "kind": "runsten",
+   "carved": "st-in",
+   "lost": 1,
+   "truth": "a",
+   "fill": "a",
+   "rune_ok": true,
+   "word": "stæin",
+   "gold_word": "stæin",
+   "word_ok": true,
+   "p": 0.9996,
+   "p_model": 1.0,
+   "div_rate": 0.7965436305210505,
+   "alts": [
+    [
+     "stæin",
+     1.0
+    ],
+    [
+     "steinn",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "stokkin",
+     0.0
+    ],
+    [
+     "stólinn",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 308",
+   "kind": "runsten",
+   "carved": "--sta",
+   "lost": 2,
+   "truth": "ri",
+   "fill": "ri",
+   "rune_ok": true,
+   "word": "rista",
+   "gold_word": "rista",
+   "word_ok": true,
+   "p": 0.8202,
+   "p_model": 0.9943,
+   "div_rate": 0.8352191482043926,
+   "alts": [
+    [
+     "rista",
+     0.994
+    ],
+    [
+     "fasta",
+     0.002
+    ],
+    [
+     "tosta",
+     0.001
+    ],
+    [
+     "bæzta",
+     0.001
+    ],
+    [
+     "kusta",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 308",
+   "kind": "runsten",
+   "carved": "run-",
+   "lost": 1,
+   "truth": "a",
+   "fill": "a",
+   "rune_ok": true,
+   "word": "runaR",
+   "gold_word": "runaR",
+   "word_ok": true,
+   "p": 0.9968,
+   "p_model": 0.9999,
+   "div_rate": 0.8352191482043926,
+   "alts": [
+    [
+     "runaR",
+     1.0
+    ],
+    [
+     "runum",
+     0.0
+    ],
+    [
+     "er",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "runnu",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    true
+   ]
+  },
+  {
+   "sig": "Sö 318",
+   "kind": "runsten",
+   "carved": "ku--nkR",
+   "lost": 2,
+   "truth": "fi",
+   "fill": "nu",
+   "rune_ok": false,
+   "word": "kunungR",
+   "gold_word": "kylfingR",
+   "word_ok": false,
+   "p": 0.51,
+   "p_model": 0.9277,
+   "div_rate": 0.8868479831751348,
+   "alts": [
+    [
+     "kunungR",
+     0.928
+    ],
+    [
+     "kylfingR",
+     0.059
+    ],
+    [
+     "§guðingR",
+     0.004
+    ],
+    [
+     "§kølingR",
+     0.004
+    ],
+    [
+     "§gunningR",
+     0.003
+    ]
+   ],
+   "alts_ok": [
+    false,
+    true,
+    false,
+    true,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 318",
+   "kind": "runsten",
+   "carved": "sys--r",
+   "lost": 2,
+   "truth": "tu",
+   "fill": "tu",
+   "rune_ok": true,
+   "word": "systur",
+   "gold_word": "systur",
+   "word_ok": true,
+   "p": 0.9663,
+   "p_model": 0.9997,
+   "div_rate": 0.8868479831751348,
+   "alts": [
+    [
+     "systur",
+     1.0
+    ],
+    [
+     "systiR",
+     0.0
+    ],
+    [
+     "systr",
+     0.0
+    ],
+    [
+     "sýslur",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    true,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 318",
+   "kind": "runsten",
+   "carved": "turukn-þi",
+   "lost": 1,
+   "truth": "a",
+   "fill": "a",
+   "rune_ok": true,
+   "word": "drunknaði",
+   "gold_word": "drunknaði",
+   "word_ok": true,
+   "p": 0.9993,
+   "p_model": 1.0,
+   "div_rate": 0.8868479831751348,
+   "alts": [
+    [
+     "drunknaði",
+     1.0
+    ],
+    [
+     "kníði",
+     0.0
+    ],
+    [
+     "gnúfði",
+     0.0
+    ],
+    [
+     "knuti",
+     0.0
+    ],
+    [
+     "vaknaði",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 318",
+   "kind": "runsten",
+   "carved": "an-",
+   "lost": 1,
+   "truth": "t",
+   "fill": "t",
+   "rune_ok": true,
+   "word": "and",
+   "gold_word": "and",
+   "word_ok": true,
+   "p": 0.994,
+   "p_model": 0.9997,
+   "div_rate": 0.8868479831751348,
+   "alts": [
+    [
+     "and",
+     1.0
+    ],
+    [
+     "hans",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "ani",
+     0.0
+    ],
+    [
+     "§anr",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 336",
+   "kind": "annan sten",
+   "carved": "hia-bi",
+   "lost": 1,
+   "truth": "l",
+   "fill": "l",
+   "rune_ok": true,
+   "word": "hialpi",
+   "gold_word": "hialpi",
+   "word_ok": true,
+   "p": 0.9989,
+   "p_model": 1.0,
+   "div_rate": 0.8871134960580248,
+   "alts": [
+    [
+     "hialpi",
+     1.0
+    ],
+    [
+     "iarpi",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "øpi",
+     0.0
+    ],
+    [
+     "api",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 336",
+   "kind": "annan sten",
+   "carved": "ku-",
+   "lost": 1,
+   "truth": "þ",
+   "fill": "þ",
+   "rune_ok": true,
+   "word": "guð",
+   "gold_word": "guð",
+   "word_ok": true,
+   "p": 0.9784,
+   "p_model": 0.9975,
+   "div_rate": 0.8871134960580248,
+   "alts": [
+    [
+     "guð",
+     0.997
+    ],
+    [
+     "koma",
+     0.001
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "kus",
+     0.0
+    ],
+    [
+     "gull",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 336",
+   "kind": "annan sten",
+   "carved": "-nt",
+   "lost": 1,
+   "truth": "a",
+   "fill": "a",
+   "rune_ok": true,
+   "word": "and",
+   "gold_word": "and",
+   "word_ok": true,
+   "p": 0.9408,
+   "p_model": 0.9857,
+   "div_rate": 0.8871134960580248,
+   "alts": [
+    [
+     "and",
+     0.986
+    ],
+    [
+     "ond",
+     0.014
+    ],
+    [
+     "land",
+     0.0
+    ],
+    [
+     "synd",
+     0.0
+    ],
+    [
+     "knut",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 338",
+   "kind": "runsten",
+   "carved": "þin-",
+   "lost": 1,
+   "truth": "a",
+   "fill": "a",
+   "rune_ok": true,
+   "word": "þenna",
+   "gold_word": "þenna",
+   "word_ok": true,
+   "p": 0.9451,
+   "p_model": 0.9893,
+   "div_rate": 0.6930353113798294,
+   "alts": [
+    [
+     "þenna",
+     0.989
+    ],
+    [
+     "þennsa",
+     0.011
+    ],
+    [
+     "þínu",
+     0.0
+    ],
+    [
+     "þing",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    true,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "sig": "Sö 338",
+   "kind": "runsten",
+   "carved": "hu----laR",
+   "lost": 4,
+   "truth": "skar",
+   "fill": "skar",
+   "rune_ok": true,
+   "word": "§huskarlaR",
+   "gold_word": "huskarlaR",
+   "word_ok": true,
+   "p": 0.3463,
+   "p_model": 0.9614,
+   "div_rate": 0.6930353113798294,
+   "alts": [
+    [
+     "§huskarlaR",
+     0.961
+    ],
+    [
+     "§holmtilaR",
+     0.036
+    ],
+    [
+     "§hukætillaR",
+     0.002
+    ],
+    [
+     "holfi",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "Vg 87",
+   "kind": "annan sten",
+   "carved": "--liR",
+   "lost": 2,
+   "truth": "au",
+   "fill": "tu",
+   "rune_ok": false,
+   "word": "toliR",
+   "gold_word": "alveR",
+   "word_ok": false,
+   "p": 0.5032,
+   "p_model": 0.8768,
+   "div_rate": 0.9369174675732775,
+   "alts": [
+    [
+     "toliR",
+     0.877
+    ],
+    [
+     "gylliR",
+     0.066
+    ],
+    [
+     "bæiliR",
+     0.047
+    ],
+    [
+     "hullaR",
+     0.003
+    ],
+    [
+     "halir",
+     0.001
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    true
+   ]
+  },
+  {
+   "sig": "U 42",
+   "kind": "runsten",
+   "carved": "istai-",
+   "lost": 1,
+   "truth": "n",
+   "fill": "n",
+   "rune_ok": true,
+   "word": "stæin",
+   "gold_word": "stæin",
+   "word_ok": true,
+   "p": 0.9989,
+   "p_model": 1.0,
+   "div_rate": 0.693854545010513,
+   "alts": [
+    [
+     "stæin",
+     1.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "æs",
+     0.0
+    ],
+    [
+     "ek",
+     0.0
+    ],
+    [
+     "it",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 42",
+   "kind": "runsten",
+   "carved": "sua--",
+   "lost": 2,
+   "truth": "un",
+   "fill": "in",
+   "rune_ok": false,
+   "word": "svæinn",
+   "gold_word": "sun",
+   "word_ok": false,
+   "p": 0.7159,
+   "p_model": 0.8681,
+   "div_rate": 0.693854545010513,
+   "alts": [
+    [
+     "svæinn",
+     0.868
+    ],
+    [
+     "svart",
+     0.028
+    ],
+    [
+     "svær",
+     0.022
+    ],
+    [
+     "sværu",
+     0.017
+    ],
+    [
+     "swafa",
+     0.015
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 233",
+   "kind": "runsten",
+   "carved": "si-",
+   "lost": 1,
+   "truth": "n",
+   "fill": "n",
+   "rune_ok": true,
+   "word": "sinn",
+   "gold_word": "sinn",
+   "word_ok": true,
+   "p": 0.9814,
+   "p_model": 0.9983,
+   "div_rate": 0.8642906945297736,
+   "alts": [
+    [
+     "sinn",
+     0.998
+    ],
+    [
+     "seR",
+     0.001
+    ],
+    [
+     "sik",
+     0.0
+    ],
+    [
+     "sem",
+     0.0
+    ],
+    [
+     "§sibb",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 259",
+   "kind": "runsten",
+   "carved": "mu-ulfs",
+   "lost": 1,
+   "truth": "n",
+   "fill": "n",
+   "rune_ok": true,
+   "word": "mun",
+   "gold_word": "munulfs",
+   "word_ok": false,
+   "p": 0.2673,
+   "p_model": 0.5539,
+   "div_rate": 0.822760087254835,
+   "alts": [
+    [
+     "mun",
+     0.554
+    ],
+    [
+     "muþ",
+     0.181
+    ],
+    [
+     "§murulfs",
+     0.088
+    ],
+    [
+     "§mugulfs",
+     0.076
+    ],
+    [
+     "mót",
+     0.052
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "sig": "U 309",
+   "kind": "annan sten",
+   "carved": "in---r",
+   "lost": 3,
+   "truth": "kua",
+   "fill": "kua",
+   "rune_ok": true,
+   "word": "ingvarr",
+   "gold_word": "ingvarr",
+   "word_ok": true,
+   "p": 0.5115,
+   "p_model": 0.9227,
+   "div_rate": 0.8000685200674398,
+   "alts": [
+    [
+     "ingvarr",
+     0.923
+    ],
+    [
+     "anundr",
+     0.042
+    ],
+    [
+     "ingialdr",
+     0.014
+    ],
+    [
+     "andsvarr",
+     0.013
+    ],
+    [
+     "ingigærðr",
+     0.002
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 327",
+   "kind": "runsten",
+   "carved": "-ftiR",
+   "lost": 1,
+   "truth": "i",
+   "fill": "e",
+   "rune_ok": false,
+   "word": "æftiR",
+   "gold_word": "æftiR",
+   "word_ok": true,
+   "p": 0.998,
+   "p_model": 0.9999,
+   "div_rate": 0.8380201115627437,
+   "alts": [
+    [
+     "æftiR",
+     1.0
+    ],
+    [
+     "giftiR",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "toftir",
+     0.0
+    ],
+    [
+     "s",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 336",
+   "kind": "runsten",
+   "carved": "--fR",
+   "lost": 2,
+   "truth": "ul",
+   "fill": "ul",
+   "rune_ok": true,
+   "word": "ulfR",
+   "gold_word": "ulfR",
+   "word_ok": true,
+   "p": 0.4546,
+   "p_model": 0.832,
+   "div_rate": 0.7303900050269682,
+   "alts": [
+    [
+     "ulfR",
+     0.832
+    ],
+    [
+     "olafR",
+     0.094
+    ],
+    [
+     "ælfR",
+     0.027
+    ],
+    [
+     "nefR",
+     0.013
+    ],
+    [
+     "§tofR",
+     0.006
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 336",
+   "kind": "runsten",
+   "carved": "þi-a",
+   "lost": 1,
+   "truth": "n",
+   "fill": "n",
+   "rune_ok": true,
+   "word": "þenna",
+   "gold_word": "þenna",
+   "word_ok": true,
+   "p": 0.7515,
+   "p_model": 0.8771,
+   "div_rate": 0.7303900050269682,
+   "alts": [
+    [
+     "þenna",
+     0.877
+    ],
+    [
+     "þennsa",
+     0.123
+    ],
+    [
+     "þetta",
+     0.0
+    ],
+    [
+     "þeira",
+     0.0
+    ],
+    [
+     "þefa",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 570",
+   "kind": "runsten",
+   "carved": "su--n",
+   "lost": 2,
+   "truth": "ai",
+   "fill": "ai",
+   "rune_ok": true,
+   "word": "svæinn",
+   "gold_word": "svæinn",
+   "word_ok": true,
+   "p": 0.938,
+   "p_model": 0.9927,
+   "div_rate": 0.7381435678659032,
+   "alts": [
+    [
+     "svæinn",
+     0.993
+    ],
+    [
+     "sunn",
+     0.003
+    ],
+    [
+     "stæinn",
+     0.001
+    ],
+    [
+     "§svorn",
+     0.001
+    ],
+    [
+     "sunnan",
+     0.001
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 570",
+   "kind": "runsten",
+   "carved": "f---r",
+   "lost": 3,
+   "truth": "aþu",
+   "fill": "aþu",
+   "rune_ok": true,
+   "word": "faður",
+   "gold_word": "faður",
+   "word_ok": true,
+   "p": 0.9918,
+   "p_model": 0.9999,
+   "div_rate": 0.7381435678659032,
+   "alts": [
+    [
+     "faður",
+     1.0
+    ],
+    [
+     "fastr",
+     0.0
+    ],
+    [
+     "friðr",
+     0.0
+    ],
+    [
+     "faðiR",
+     0.0
+    ],
+    [
+     "fæitr",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    true,
+    false
+   ]
+  },
+  {
+   "sig": "U 598",
+   "kind": "annan sten",
+   "carved": "kum-",
+   "lost": 1,
+   "truth": "i",
+   "fill": "l",
+   "rune_ok": false,
+   "word": "kumbl",
+   "gold_word": "gummi",
+   "word_ok": false,
+   "p": 0.5837,
+   "p_model": 0.6172,
+   "div_rate": 0.8556144133400837,
+   "alts": [
+    [
+     "kumbl",
+     0.617
+    ],
+    [
+     "koma",
+     0.206
+    ],
+    [
+     "gummi",
+     0.078
+    ],
+    [
+     "kómu",
+     0.048
+    ],
+    [
+     "kumbls",
+     0.012
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 598",
+   "kind": "annan sten",
+   "carved": "-þmunt",
+   "lost": 1,
+   "truth": "o",
+   "fill": "u",
+   "rune_ok": false,
+   "word": "auðmundr",
+   "gold_word": "auðmundr",
+   "word_ok": true,
+   "p": 0.9103,
+   "p_model": 0.9947,
+   "div_rate": 0.8556144133400837,
+   "alts": [
+    [
+     "auðmundr",
+     0.995
+    ],
+    [
+     "guðmund",
+     0.002
+    ],
+    [
+     "auðmund",
+     0.002
+    ],
+    [
+     "hróðmund",
+     0.0
+    ],
+    [
+     "§heðmund",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 635",
+   "kind": "runsten",
+   "carved": "r--ufr",
+   "lost": 2,
+   "truth": "ol",
+   "fill": "ul",
+   "rune_ok": false,
+   "word": "roulfR",
+   "gold_word": "rolfR",
+   "word_ok": true,
+   "p": 0.5572,
+   "p_model": 0.8591,
+   "div_rate": 0.9552737409313571,
+   "alts": [
+    [
+     "roulfR",
+     0.859
+    ],
+    [
+     "<unk>",
+     0.134
+    ],
+    [
+     "rað",
+     0.001
+    ],
+    [
+     "rif",
+     0.001
+    ],
+    [
+     "rétt",
+     0.001
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 635",
+   "kind": "runsten",
+   "carved": "rai-tu",
+   "lost": 1,
+   "truth": "s",
+   "fill": "s",
+   "rune_ok": true,
+   "word": "ræistu",
+   "gold_word": "ræistu",
+   "word_ok": true,
+   "p": 0.9998,
+   "p_model": 1.0,
+   "div_rate": 0.9552737409313571,
+   "alts": [
+    [
+     "ræistu",
+     1.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "reit",
+     0.0
+    ],
+    [
+     "attu",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 657",
+   "kind": "runsten",
+   "carved": "h----an",
+   "lost": 4,
+   "truth": "outi",
+   "fill": "alft",
+   "rune_ok": false,
+   "word": "halfdan",
+   "gold_word": "<houtian>",
+   "word_ok": false,
+   "p": 0.9808,
+   "p_model": 0.9999,
+   "div_rate": 0.9568386969245488,
+   "alts": [
+    [
+     "halfdan",
+     1.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "hæstan",
+     0.0
+    ],
+    [
+     "§hroðmann",
+     0.0
+    ],
+    [
+     "hans",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 657",
+   "kind": "runsten",
+   "carved": "ul-",
+   "lost": 1,
+   "truth": "f",
+   "fill": "f",
+   "rune_ok": true,
+   "word": "ulf",
+   "gold_word": "ulf",
+   "word_ok": true,
+   "p": 0.9327,
+   "p_model": 0.9969,
+   "div_rate": 0.9568386969245488,
+   "alts": [
+    [
+     "ulf",
+     0.997
+    ],
+    [
+     "ola",
+     0.001
+    ],
+    [
+     "holma",
+     0.001
+    ],
+    [
+     "gulli",
+     0.0
+    ],
+    [
+     "uln",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 662",
+   "kind": "runsten",
+   "carved": "li-u",
+   "lost": 1,
+   "truth": "t",
+   "fill": "t",
+   "rune_ok": true,
+   "word": "letu",
+   "gold_word": "letu",
+   "word_ok": true,
+   "p": 0.9618,
+   "p_model": 0.9923,
+   "div_rate": 0.8168405365704416,
+   "alts": [
+    [
+     "letu",
+     0.992
+    ],
+    [
+     "liku",
+     0.007
+    ],
+    [
+     "liðu",
+     0.0
+    ],
+    [
+     "§liføy",
+     0.0
+    ],
+    [
+     "§linu",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 662",
+   "kind": "runsten",
+   "carved": "au-",
+   "lost": 1,
+   "truth": "k",
+   "fill": "k",
+   "rune_ok": true,
+   "word": "ok",
+   "gold_word": "ok",
+   "word_ok": true,
+   "p": 0.9522,
+   "p_model": 0.9918,
+   "div_rate": 0.8168405365704416,
+   "alts": [
+    [
+     "ok",
+     0.992
+    ],
+    [
+     "aun",
+     0.003
+    ],
+    [
+     "auð",
+     0.002
+    ],
+    [
+     "aur",
+     0.002
+    ],
+    [
+     "and",
+     0.001
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 671",
+   "kind": "runsten",
+   "carved": "---usi",
+   "lost": 3,
+   "truth": "olb",
+   "fill": "bal",
+   "rune_ok": false,
+   "word": "balsi",
+   "gold_word": "<olbusi>",
+   "word_ok": false,
+   "p": 0.1759,
+   "p_model": 0.4391,
+   "div_rate": 0.9435669218137763,
+   "alts": [
+    [
+     "balsi",
+     0.439
+    ],
+    [
+     "salsi",
+     0.226
+    ],
+    [
+     "§illfusi",
+     0.096
+    ],
+    [
+     "karsi",
+     0.054
+    ],
+    [
+     "þæiRsi",
+     0.043
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 734",
+   "kind": "runsten",
+   "carved": "lisu--",
+   "lost": 2,
+   "truth": "al",
+   "fill": "in",
+   "rune_ok": false,
+   "word": "svæinn",
+   "gold_word": "liðsvaldr",
+   "word_ok": false,
+   "p": 0.1237,
+   "p_model": 0.1151,
+   "div_rate": 0.9242014728170544,
+   "alts": [
+    [
+     "sonr",
+     0.167
+    ],
+    [
+     "léztu",
+     0.148
+    ],
+    [
+     "svæinn",
+     0.115
+    ],
+    [
+     "hléseyju",
+     0.109
+    ],
+    [
+     "suni",
+     0.106
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 734",
+   "kind": "runsten",
+   "carved": "-isti",
+   "lost": 1,
+   "truth": "r",
+   "fill": "r",
+   "rune_ok": true,
+   "word": "reisti",
+   "gold_word": "risti",
+   "word_ok": true,
+   "p": 0.9785,
+   "p_model": 0.9976,
+   "div_rate": 0.9242014728170544,
+   "alts": [
+    [
+     "reisti",
+     0.998
+    ],
+    [
+     "viseti",
+     0.002
+    ],
+    [
+     "§æisti",
+     0.0
+    ],
+    [
+     "fasti",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 842",
+   "kind": "runsten",
+   "carved": "infri-",
+   "lost": 1,
+   "truth": "þ",
+   "fill": "þ",
+   "rune_ok": true,
+   "word": "§ænfrið",
+   "gold_word": "ingifriðr",
+   "word_ok": false,
+   "p": 0.4406,
+   "p_model": 0.9251,
+   "div_rate": 0.6485101042579574,
+   "alts": [
+    [
+     "§ænfrið",
+     0.925
+    ],
+    [
+     "frigg",
+     0.022
+    ],
+    [
+     "farin",
+     0.015
+    ],
+    [
+     "§ænðfrið",
+     0.01
+    ],
+    [
+     "§frir",
+     0.008
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 896",
+   "kind": "runsten",
+   "carved": "-itu",
+   "lost": 1,
+   "truth": "l",
+   "fill": "l",
+   "rune_ok": true,
+   "word": "letu",
+   "gold_word": "letu",
+   "word_ok": true,
+   "p": 0.9937,
+   "p_model": 0.9997,
+   "div_rate": 0.6893216378018265,
+   "alts": [
+    [
+     "letu",
+     1.0
+    ],
+    [
+     "rettu",
+     0.0
+    ],
+    [
+     "bitu",
+     0.0
+    ],
+    [
+     "sættu",
+     0.0
+    ],
+    [
+     "geddu",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 1011",
+   "kind": "runsten",
+   "carved": "ia-bi",
+   "lost": 1,
+   "truth": "l",
+   "fill": "l",
+   "rune_ok": true,
+   "word": "hialpi",
+   "gold_word": "hialpi",
+   "word_ok": true,
+   "p": 0.9998,
+   "p_model": 1.0,
+   "div_rate": 0.7796271704158109,
+   "alts": [
+    [
+     "hialpi",
+     1.0
+    ],
+    [
+     "iarpi",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "øpi",
+     0.0
+    ],
+    [
+     "æn",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 1022",
+   "kind": "runsten",
+   "carved": "--kni",
+   "lost": 2,
+   "truth": "ui",
+   "fill": "ra",
+   "rune_ok": false,
+   "word": "ragni",
+   "gold_word": "vigi",
+   "word_ok": false,
+   "p": 0.2096,
+   "p_model": 0.4321,
+   "div_rate": 0.6499728876290681,
+   "alts": [
+    [
+     "ragni",
+     0.432
+    ],
+    [
+     "hagni",
+     0.199
+    ],
+    [
+     "signi",
+     0.124
+    ],
+    [
+     "§þegni",
+     0.115
+    ],
+    [
+     "högni",
+     0.068
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 1022",
+   "kind": "runsten",
+   "carved": "rua-",
+   "lost": 1,
+   "truth": "a",
+   "fill": "r",
+   "rune_ok": false,
+   "word": "hróarr",
+   "gold_word": "runaR",
+   "word_ok": false,
+   "p": 0.3604,
+   "p_model": 0.7098,
+   "div_rate": 0.6499728876290681,
+   "alts": [
+    [
+     "hróarr",
+     0.71
+    ],
+    [
+     "runaR",
+     0.274
+    ],
+    [
+     "at",
+     0.007
+    ],
+    [
+     "§hroari",
+     0.004
+    ],
+    [
+     "§hroars",
+     0.002
+    ]
+   ],
+   "alts_ok": [
+    false,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 1050",
+   "kind": "runsten",
+   "carved": "ais-",
+   "lost": 1,
+   "truth": "t",
+   "fill": "t",
+   "rune_ok": true,
+   "word": "æist",
+   "gold_word": "æist",
+   "word_ok": true,
+   "p": 0.9528,
+   "p_model": 0.9982,
+   "div_rate": 0.4701140438817704,
+   "alts": [
+    [
+     "æist",
+     0.998
+    ],
+    [
+     "æsi",
+     0.001
+    ],
+    [
+     "ísa",
+     0.0
+    ],
+    [
+     "æivisl",
+     0.0
+    ],
+    [
+     "eisu",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 1085",
+   "kind": "runsten",
+   "carved": "s-oli",
+   "lost": 1,
+   "truth": "i",
+   "fill": "k",
+   "rune_ok": false,
+   "word": "skalli",
+   "gold_word": "sioli",
+   "word_ok": false,
+   "p": 0.5258,
+   "p_model": 0.7798,
+   "div_rate": 0.9421595505912895,
+   "alts": [
+    [
+     "skalli",
+     0.78
+    ],
+    [
+     "stóli",
+     0.204
+    ],
+    [
+     "<unk>",
+     0.006
+    ],
+    [
+     "§svalli",
+     0.005
+    ],
+    [
+     "spjalli",
+     0.004
+    ]
+   ],
+   "alts_ok": [
+    false,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 1110",
+   "kind": "runsten",
+   "carved": "h---ntr",
+   "lost": 3,
+   "truth": "inu",
+   "fill": "anu",
+   "rune_ok": false,
+   "word": "anundr",
+   "gold_word": "<hinuntr>",
+   "word_ok": false,
+   "p": 0.3808,
+   "p_model": 0.8206,
+   "div_rate": 0.8222966121435545,
+   "alts": [
+    [
+     "anundr",
+     0.821
+    ],
+    [
+     "øyvindr",
+     0.125
+    ],
+    [
+     "iarundr",
+     0.021
+    ],
+    [
+     "§amundr",
+     0.017
+    ],
+    [
+     "stendr",
+     0.007
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 1123",
+   "kind": "runsten",
+   "carved": "if-iR",
+   "lost": 1,
+   "truth": "t",
+   "fill": "?",
+   "rune_ok": false,
+   "word": null,
+   "gold_word": "æftiR",
+   "word_ok": false,
+   "p": 0.0,
+   "p_model": 0.0,
+   "div_rate": 0.6712707835565891,
+   "alts": [],
+   "alts_ok": []
+  },
+  {
+   "sig": "U 1123",
+   "kind": "runsten",
+   "carved": "-tk-iR",
+   "lost": 1,
+   "truth": "o",
+   "fill": "?",
+   "rune_ok": false,
+   "word": null,
+   "gold_word": "oddgæiR",
+   "word_ok": false,
+   "p": 0.0,
+   "p_model": 0.0,
+   "div_rate": 0.6712707835565891,
+   "alts": [],
+   "alts_ok": []
+  },
+  {
+   "sig": "U 1123",
+   "kind": "runsten",
+   "carved": "-tk-iR",
+   "lost": 1,
+   "truth": "a",
+   "fill": "?",
+   "rune_ok": false,
+   "word": null,
+   "gold_word": "oddgæiR",
+   "word_ok": false,
+   "p": 0.0,
+   "p_model": 0.0,
+   "div_rate": 0.6712707835565891,
+   "alts": [],
+   "alts_ok": []
+  },
+  {
+   "sig": "U 1144",
+   "kind": "runsten",
+   "carved": "kaiR-",
+   "lost": 1,
+   "truth": "a",
+   "fill": "a",
+   "rune_ok": true,
+   "word": "gæiRa",
+   "gold_word": "gæiRa",
+   "word_ok": true,
+   "p": 0.4879,
+   "p_model": 0.666,
+   "div_rate": 0.4299681778187106,
+   "alts": [
+    [
+     "gæiRa",
+     0.666
+    ],
+    [
+     "faður",
+     0.21
+    ],
+    [
+     "gæiRi",
+     0.04
+    ],
+    [
+     "§gæiRm",
+     0.039
+    ],
+    [
+     "§gæiRv",
+     0.02
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "sig": "U 1144",
+   "kind": "runsten",
+   "carved": "f-þur",
+   "lost": 1,
+   "truth": "a",
+   "fill": "a",
+   "rune_ok": true,
+   "word": "faður",
+   "gold_word": "faður",
+   "word_ok": true,
+   "p": 0.998,
+   "p_model": 1.0,
+   "div_rate": 0.4299681778187106,
+   "alts": [
+    [
+     "faður",
+     1.0
+    ],
+    [
+     "æft",
+     0.0
+    ],
+    [
+     "§gæiRæifr",
+     0.0
+    ],
+    [
+     "§gæiRhofð",
+     0.0
+    ],
+    [
+     "moður",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 1180",
+   "kind": "runsten",
+   "carved": "r-sisRainþnsnskna--aia-kra",
+   "lost": 2,
+   "truth": "þi",
+   "fill": "us",
+   "rune_ok": false,
+   "word": "skanøy",
+   "gold_word": null,
+   "word_ok": false,
+   "p": 0.2988,
+   "p_model": 0.7325,
+   "div_rate": 0.25883688102525665,
+   "alts": [
+    [
+     "skanøy",
+     0.733
+    ],
+    [
+     "osaoiar",
+     0.182
+    ],
+    [
+     "sína",
+     0.043
+    ],
+    [
+     "naðra",
+     0.026
+    ],
+    [
+     "frá",
+     0.013
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 1180",
+   "kind": "runsten",
+   "carved": "r-sisRainþnsnskna--aia-kra",
+   "lost": 1,
+   "truth": "s",
+   "fill": "r",
+   "rune_ok": false,
+   "word": "§sæarkr",
+   "gold_word": null,
+   "word_ok": false,
+   "p": 0.1316,
+   "p_model": 0.7325,
+   "div_rate": 0.25883688102525665,
+   "alts": [
+    [
+     "§sæarkr",
+     0.733
+    ],
+    [
+     "osaoiar",
+     0.182
+    ],
+    [
+     "iaR",
+     0.027
+    ],
+    [
+     "iak",
+     0.026
+    ],
+    [
+     "hiar",
+     0.016
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "U 1180",
+   "kind": "runsten",
+   "carved": "irþ-oþiR-nosknlisuisi",
+   "lost": 1,
+   "truth": "e",
+   "fill": "m",
+   "rune_ok": false,
+   "word": "moðiR",
+   "gold_word": null,
+   "word_ok": false,
+   "p": 0.1937,
+   "p_model": 0.4125,
+   "div_rate": 0.25883688102525665,
+   "alts": [
+    [
+     "moðiR",
+     0.413
+    ],
+    [
+     "þjóðir",
+     0.301
+    ],
+    [
+     "goðiR",
+     0.115
+    ],
+    [
+     "nauðiR",
+     0.067
+    ],
+    [
+     "<unk>",
+     0.031
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "M 7",
+   "kind": "runsten",
+   "carved": "þurs-i-",
+   "lost": 1,
+   "truth": "n",
+   "fill": "n",
+   "rune_ok": true,
+   "word": "en",
+   "gold_word": "þorstæinn",
+   "word_ok": false,
+   "p": 0.4217,
+   "p_model": 0.376,
+   "div_rate": 0.5087320381300662,
+   "alts": [
+    [
+     "en",
+     0.376
+    ],
+    [
+     "æs",
+     0.277
+    ],
+    [
+     "eR",
+     0.122
+    ],
+    [
+     "ek",
+     0.069
+    ],
+    [
+     "it",
+     0.053
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "G 203",
+   "kind": "runsten",
+   "carved": "hie---",
+   "lost": 3,
+   "truth": "lbi",
+   "fill": "lbi",
+   "rune_ok": true,
+   "word": "hialpi",
+   "gold_word": "hialpi",
+   "word_ok": true,
+   "p": 0.9674,
+   "p_model": 0.9983,
+   "div_rate": 0.4027540282521643,
+   "alts": [
+    [
+     "hialpi",
+     0.998
+    ],
+    [
+     "hiona",
+     0.0
+    ],
+    [
+     "her",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "and",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "G 203",
+   "kind": "runsten",
+   "carved": "in-i",
+   "lost": 1,
+   "truth": "t",
+   "fill": "t",
+   "rune_ok": true,
+   "word": "§diuR",
+   "gold_word": "innti",
+   "word_ok": false,
+   "p": 0.1749,
+   "p_model": 0.3549,
+   "div_rate": 0.4027540282521643,
+   "alts": [
+    [
+     "§ingiøyR",
+     0.495
+    ],
+    [
+     "§diuR",
+     0.355
+    ],
+    [
+     "§bioR",
+     0.077
+    ],
+    [
+     "liði",
+     0.028
+    ],
+    [
+     "§hi--oR",
+     0.011
+    ]
+   ],
+   "alts_ok": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "G 203",
+   "kind": "runsten",
+   "carved": "-esa",
+   "lost": 1,
+   "truth": "þ",
+   "fill": "þ",
+   "rune_ok": true,
+   "word": "þessa",
+   "gold_word": "þessaR",
+   "word_ok": true,
+   "p": 0.8765,
+   "p_model": 0.9584,
+   "div_rate": 0.4027540282521643,
+   "alts": [
+    [
+     "þessa",
+     0.958
+    ],
+    [
+     "ræisa",
+     0.022
+    ],
+    [
+     "fe",
+     0.007
+    ],
+    [
+     "sæ",
+     0.003
+    ],
+    [
+     "vas",
+     0.003
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "DR 266",
+   "kind": "runsten",
+   "carved": "si-",
+   "lost": 1,
+   "truth": "n",
+   "fill": "n",
+   "rune_ok": true,
+   "word": "sinn",
+   "gold_word": "sin",
+   "word_ok": true,
+   "p": 0.9892,
+   "p_model": 0.9993,
+   "div_rate": 0.82294359716203,
+   "alts": [
+    [
+     "sinn",
+     0.999
+    ],
+    [
+     "sem",
+     0.0
+    ],
+    [
+     "sik",
+     0.0
+    ],
+    [
+     "sér",
+     0.0
+    ],
+    [
+     "sibbi",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "DR 282",
+   "kind": "runsten",
+   "carved": "af-iR",
+   "lost": 1,
+   "truth": "t",
+   "fill": "t",
+   "rune_ok": true,
+   "word": "æftiR",
+   "gold_word": "æftiR",
+   "word_ok": true,
+   "p": 0.9995,
+   "p_model": 1.0,
+   "div_rate": 0.9000679249999963,
+   "alts": [
+    [
+     "æftiR",
+     1.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "með",
+     0.0
+    ],
+    [
+     "afkár",
+     0.0
+    ],
+    [
+     "seR",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "DR 282",
+   "kind": "runsten",
+   "carved": "han-aR",
+   "lost": 1,
+   "truth": "t",
+   "fill": "t",
+   "rune_ok": true,
+   "word": "handaR",
+   "gold_word": "handaR",
+   "word_ok": true,
+   "p": 0.94,
+   "p_model": 0.9971,
+   "div_rate": 0.9000679249999963,
+   "alts": [
+    [
+     "handaR",
+     0.997
+    ],
+    [
+     "vaR",
+     0.003
+    ],
+    [
+     "eR",
+     0.0
+    ],
+    [
+     "<unk>",
+     0.0
+    ],
+    [
+     "þaR",
+     0.0
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "IM MM141",
+   "kind": "annan sten",
+   "carved": "-u-nu",
+   "lost": 1,
+   "truth": "k",
+   "fill": "k",
+   "rune_ok": true,
+   "word": "konu",
+   "gold_word": "konu",
+   "word_ok": true,
+   "p": 0.5603,
+   "p_model": 0.948,
+   "div_rate": 0.6253970910099912,
+   "alts": [
+    [
+     "konu",
+     0.948
+    ],
+    [
+     "kvennu",
+     0.04
+    ],
+    [
+     "svæinu",
+     0.005
+    ],
+    [
+     "æftiR",
+     0.002
+    ],
+    [
+     "guðny",
+     0.001
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "sig": "IM MM141",
+   "kind": "annan sten",
+   "carved": "-u-nu",
+   "lost": 1,
+   "truth": "i",
+   "fill": "i",
+   "rune_ok": true,
+   "word": "konu",
+   "gold_word": "konu",
+   "word_ok": true,
+   "p": 0.5664,
+   "p_model": 0.9489,
+   "div_rate": 0.6253970910099912,
+   "alts": [
+    [
+     "konu",
+     0.949
+    ],
+    [
+     "kvennu",
+     0.04
+    ],
+    [
+     "svæinu",
+     0.005
+    ],
+    [
+     "guðny",
+     0.001
+    ],
+    [
+     "vinøyu",
+     0.001
+    ]
+   ],
+   "alts_ok": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  }
+ ]
+}
