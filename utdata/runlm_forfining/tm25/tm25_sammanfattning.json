@@ -1,0 +1,632 @@
+{
+ "plan": "analysplaner/2026-11-28-formelmodellen-tm25.md (sha eb6d6962)",
+ "vald": {
+  "formel": "both",
+  "l2": "1"
+ },
+ "per_veck": {
+  "1": {
+   "nabara": {
+    "n": 233,
+    "won": 5,
+    "lost": 4,
+    "ok_base": 193,
+    "ok_new": 194
+   },
+   "alla": {
+    "n": 282,
+    "won": 5,
+    "lost": 4,
+    "ok_base": 193,
+    "ok_new": 194
+   },
+   "same_word": {
+    "n": 282,
+    "won": 4,
+    "lost": 5,
+    "ok_base": 210,
+    "ok_new": 209
+   },
+   "short": {
+    "new_right": 2,
+    "new_errors": 1
+   },
+   "sure": {
+    "base": [
+     54,
+     1
+    ],
+    "new": [
+     65,
+     1
+    ],
+    "new_sure_errors": 1
+   },
+   "sure_renorm": {
+    "new": [
+     66,
+     1
+    ],
+    "new_sure_errors": 1
+   },
+   "changed": 16,
+   "per_typ": {
+    "verbens numerus": {
+     "fel_val_bland_forslagen": 11,
+     "rattade": 4,
+     "nabara_ratt_i_app": 27,
+     "nya_fel": 1
+    },
+    "preposition": {
+     "fel_val_bland_forslagen": 2,
+     "rattade": 0,
+     "nabara_ratt_i_app": 17,
+     "nya_fel": 0
+    },
+    "namn": {
+     "fel_val_bland_forslagen": 7,
+     "rattade": 0,
+     "nabara_ratt_i_app": 18,
+     "nya_fel": 2
+    },
+    "övrigt": {
+     "fel_val_bland_forslagen": 20,
+     "rattade": 1,
+     "nabara_ratt_i_app": 131,
+     "nya_fel": 1
+    }
+   },
+   "app_avviker": 0
+  },
+  "2": {
+   "nabara": {
+    "n": 221,
+    "won": 7,
+    "lost": 2,
+    "ok_base": 183,
+    "ok_new": 188
+   },
+   "alla": {
+    "n": 270,
+    "won": 7,
+    "lost": 2,
+    "ok_base": 183,
+    "ok_new": 188
+   },
+   "same_word": {
+    "n": 270,
+    "won": 6,
+    "lost": 2,
+    "ok_base": 191,
+    "ok_new": 195
+   },
+   "short": {
+    "new_right": 1,
+    "new_errors": 0
+   },
+   "sure": {
+    "base": [
+     67,
+     3
+    ],
+    "new": [
+     61,
+     2
+    ],
+    "new_sure_errors": 0
+   },
+   "sure_renorm": {
+    "new": [
+     65,
+     2
+    ],
+    "new_sure_errors": 0
+   },
+   "changed": 22,
+   "per_typ": {
+    "verbens numerus": {
+     "fel_val_bland_forslagen": 7,
+     "rattade": 2,
+     "nabara_ratt_i_app": 24,
+     "nya_fel": 1
+    },
+    "preposition": {
+     "fel_val_bland_forslagen": 0,
+     "rattade": 0,
+     "nabara_ratt_i_app": 16,
+     "nya_fel": 0
+    },
+    "namn": {
+     "fel_val_bland_forslagen": 10,
+     "rattade": 0,
+     "nabara_ratt_i_app": 20,
+     "nya_fel": 0
+    },
+    "övrigt": {
+     "fel_val_bland_forslagen": 21,
+     "rattade": 5,
+     "nabara_ratt_i_app": 123,
+     "nya_fel": 1
+    }
+   },
+   "app_avviker": 0
+  },
+  "3": {
+   "nabara": {
+    "n": 217,
+    "won": 5,
+    "lost": 7,
+    "ok_base": 181,
+    "ok_new": 179
+   },
+   "alla": {
+    "n": 284,
+    "won": 5,
+    "lost": 7,
+    "ok_base": 182,
+    "ok_new": 180
+   },
+   "same_word": {
+    "n": 284,
+    "won": 4,
+    "lost": 8,
+    "ok_base": 202,
+    "ok_new": 198
+   },
+   "short": {
+    "new_right": 3,
+    "new_errors": 2
+   },
+   "sure": {
+    "base": [
+     74,
+     3
+    ],
+    "new": [
+     60,
+     0
+    ],
+    "new_sure_errors": 0
+   },
+   "sure_renorm": {
+    "new": [
+     62,
+     0
+    ],
+    "new_sure_errors": 0
+   },
+   "changed": 29,
+   "per_typ": {
+    "verbens numerus": {
+     "fel_val_bland_forslagen": 3,
+     "rattade": 2,
+     "nabara_ratt_i_app": 22,
+     "nya_fel": 2
+    },
+    "preposition": {
+     "fel_val_bland_forslagen": 1,
+     "rattade": 0,
+     "nabara_ratt_i_app": 26,
+     "nya_fel": 0
+    },
+    "namn": {
+     "fel_val_bland_forslagen": 8,
+     "rattade": 1,
+     "nabara_ratt_i_app": 21,
+     "nya_fel": 3
+    },
+    "övrigt": {
+     "fel_val_bland_forslagen": 24,
+     "rattade": 2,
+     "nabara_ratt_i_app": 112,
+     "nya_fel": 2
+    }
+   },
+   "app_avviker": 0
+  },
+  "4": {
+   "nabara": {
+    "n": 223,
+    "won": 10,
+    "lost": 6,
+    "ok_base": 184,
+    "ok_new": 188
+   },
+   "alla": {
+    "n": 282,
+    "won": 10,
+    "lost": 6,
+    "ok_base": 184,
+    "ok_new": 188
+   },
+   "same_word": {
+    "n": 282,
+    "won": 11,
+    "lost": 5,
+    "ok_base": 196,
+    "ok_new": 202
+   },
+   "short": {
+    "new_right": 6,
+    "new_errors": 1
+   },
+   "sure": {
+    "base": [
+     67,
+     5
+    ],
+    "new": [
+     62,
+     4
+    ],
+    "new_sure_errors": 0
+   },
+   "sure_renorm": {
+    "new": [
+     65,
+     4
+    ],
+    "new_sure_errors": 0
+   },
+   "changed": 38,
+   "per_typ": {
+    "verbens numerus": {
+     "fel_val_bland_forslagen": 8,
+     "rattade": 4,
+     "nabara_ratt_i_app": 11,
+     "nya_fel": 1
+    },
+    "preposition": {
+     "fel_val_bland_forslagen": 0,
+     "rattade": 0,
+     "nabara_ratt_i_app": 23,
+     "nya_fel": 0
+    },
+    "namn": {
+     "fel_val_bland_forslagen": 6,
+     "rattade": 0,
+     "nabara_ratt_i_app": 22,
+     "nya_fel": 3
+    },
+    "övrigt": {
+     "fel_val_bland_forslagen": 25,
+     "rattade": 6,
+     "nabara_ratt_i_app": 128,
+     "nya_fel": 2
+    }
+   },
+   "app_avviker": 0
+  }
+ },
+ "totalt": {
+  "nabara": {
+   "n": 894,
+   "won": 27,
+   "lost": 19,
+   "ok_base": 741,
+   "ok_new": 749
+  },
+  "alla": {
+   "n": 1118,
+   "won": 27,
+   "lost": 19,
+   "ok_base": 742,
+   "ok_new": 750
+  },
+  "same_word": {
+   "n": 1118,
+   "won": 25,
+   "lost": 20,
+   "ok_base": 799,
+   "ok_new": 804
+  },
+  "short": {
+   "new_right": 12,
+   "new_errors": 4
+  },
+  "sure": {
+   "base": [
+    262,
+    12
+   ],
+   "new": [
+    248,
+    7
+   ],
+   "new_sure_errors": 1
+  },
+  "sure_renorm": {
+   "new": [
+    258,
+    7
+   ],
+   "new_sure_errors": 1
+  },
+  "changed": 105,
+  "per_typ": {
+   "verbens numerus": {
+    "fel_val_bland_forslagen": 29,
+    "rattade": 12,
+    "nabara_ratt_i_app": 84,
+    "nya_fel": 5
+   },
+   "preposition": {
+    "fel_val_bland_forslagen": 3,
+    "rattade": 0,
+    "nabara_ratt_i_app": 82,
+    "nya_fel": 0
+   },
+   "namn": {
+    "fel_val_bland_forslagen": 31,
+    "rattade": 1,
+    "nabara_ratt_i_app": 81,
+    "nya_fel": 8
+   },
+   "övrigt": {
+    "fel_val_bland_forslagen": 90,
+    "rattade": 14,
+    "nabara_ratt_i_app": 494,
+    "nya_fel": 6
+   }
+  },
+  "app_avviker": 0
+ },
+ "villkor": {
+  "1_nabara": true,
+  "2_alla": true,
+  "3_saker": true,
+  "4_korta": true
+ },
+ "haller": true,
+ "nasta_steg": "håller det: dokumenterade luckor (dok5: ≥ 252 rätt av 361, ≤ 2 fel bland svar ≥ 95 %) och översyn av kalibreringen innan formelmodellen slås på i appen",
+ "vikter_per_veck": {
+  "1": {
+   "1": {
+    "beta": [
+     0.888311,
+     0.20858,
+     0.581146
+    ],
+    "n_sim": 320,
+    "n_sim_reachable": 262,
+    "formula_words": [
+     "ok",
+     "sin",
+     "eftir",
+     "sten",
+     "faþur",
+     "at",
+     "resa",
+     "let",
+     "letu",
+     "þena",
+     "sun",
+     "broþur",
+     "guþ",
+     "hialpi",
+     "resti",
+     "þer",
+     "hans",
+     "i",
+     "sina",
+     "goþan",
+     "restu",
+     "and",
+     "han",
+     "runar",
+     "sven",
+     "risti",
+     "a",
+     "þensa",
+     "reta",
+     "biorn"
+    ],
+    "p_plural": 0.3452,
+    "agree_counts": {
+     "0": [
+      420,
+      399
+     ],
+     "1": [
+      1058,
+      39
+     ],
+     "2+": [
+      61,
+      18
+     ],
+     "2+ok": [
+      10,
+      360
+     ]
+    }
+   }
+  },
+  "2": {
+   "2": {
+    "beta": [
+     0.747912,
+     0.202377,
+     0.566692
+    ],
+    "n_sim": 320,
+    "n_sim_reachable": 265,
+    "formula_words": [
+     "ok",
+     "sin",
+     "eftir",
+     "sten",
+     "faþur",
+     "at",
+     "resa",
+     "let",
+     "letu",
+     "þena",
+     "sun",
+     "broþur",
+     "guþ",
+     "hialpi",
+     "resti",
+     "þer",
+     "hans",
+     "i",
+     "sina",
+     "goþan",
+     "restu",
+     "han",
+     "runar",
+     "and",
+     "a",
+     "risti",
+     "sven",
+     "reta",
+     "þensa",
+     "biorn"
+    ],
+    "p_plural": 0.3382,
+    "agree_counts": {
+     "0": [
+      429,
+      392
+     ],
+     "1": [
+      1075,
+      35
+     ],
+     "2+": [
+      63,
+      16
+     ],
+     "2+ok": [
+      9,
+      362
+     ]
+    }
+   }
+  },
+  "3": {
+   "3": {
+    "beta": [
+     0.682313,
+     0.233993,
+     0.981343
+    ],
+    "n_sim": 320,
+    "n_sim_reachable": 254,
+    "formula_words": [
+     "ok",
+     "sin",
+     "eftir",
+     "sten",
+     "faþur",
+     "at",
+     "resa",
+     "let",
+     "þena",
+     "letu",
+     "sun",
+     "broþur",
+     "guþ",
+     "hialpi",
+     "resti",
+     "þer",
+     "i",
+     "hans",
+     "sina",
+     "goþan",
+     "han",
+     "restu",
+     "and",
+     "runar",
+     "a",
+     "sven",
+     "risti",
+     "reta",
+     "þensa",
+     "en"
+    ],
+    "p_plural": 0.3364,
+    "agree_counts": {
+     "0": [
+      432,
+      392
+     ],
+     "1": [
+      1075,
+      39
+     ],
+     "2+": [
+      65,
+      16
+     ],
+     "2+ok": [
+      9,
+      354
+     ]
+    }
+   }
+  },
+  "4": {
+   "4": {
+    "beta": [
+     0.681519,
+     0.289519,
+     0.263768
+    ],
+    "n_sim": 320,
+    "n_sim_reachable": 245,
+    "formula_words": [
+     "ok",
+     "sin",
+     "eftir",
+     "sten",
+     "faþur",
+     "at",
+     "resa",
+     "let",
+     "letu",
+     "þena",
+     "sun",
+     "broþur",
+     "guþ",
+     "hialpi",
+     "resti",
+     "þer",
+     "hans",
+     "i",
+     "sina",
+     "goþan",
+     "restu",
+     "han",
+     "and",
+     "runar",
+     "a",
+     "risti",
+     "sven",
+     "þensa",
+     "reta",
+     "bro"
+    ],
+    "p_plural": 0.3406,
+    "agree_counts": {
+     "0": [
+      428,
+      388
+     ],
+     "1": [
+      1070,
+      40
+     ],
+     "2+": [
+      63,
+      19
+     ],
+     "2+ok": [
+      8,
+      363
+     ]
+    }
+   }
+  }
+ }
+}
