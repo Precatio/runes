@@ -11,8 +11,10 @@ För varje: intervallen 0–0,5, 0,5–0,8, 0,8–0,95, ≥ 0,95 (sagt mot rätt
 svaren ≥ 95 %. Kontroll av om en omskattning behövs: en logistisk omskattning (a + b · logit p) skattad på tre veck och
 prövad på det fjärde, för appen och för formelmodellen; förbättrar den inte ECE och log-förlust märkbart behövs ingen.
 Dokumenterade luckor (dok5_formel_f*.json, om de finns): appens procent (p) mot formelmodellens (p_formel), båda med
-calibrate_words. Skriver tm25_kalibrering.json.
-    PYTHONPATH=. .venv/bin/python utdata/runlm_forfining/tm25/tm25_kalibrering.py"""
+calibrate_words. Skriver tm25_kalibrering.json. Med RUNLM_CALIBRATION pekande på en annan kalibrering (t.ex.
+tm25/runlm_calibration_tm25.json) mäts den i stället; --dok och --ut väljer dok5-körningen och utfilen.
+    PYTHONPATH=. .venv/bin/python utdata/runlm_forfining/tm25/tm25_kalibrering.py [--dok dok5_formel] [--ut tm25_kalibrering.json]"""
+import argparse
 import json
 import os
 import sys
@@ -25,6 +27,10 @@ from src import runlm as rl  # noqa: E402
 from src import textmodel as tm  # noqa: E402
 
 T = "utdata/runlm_forfining/tm25/"
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--dok", default="dok5_formel")
+_ap.add_argument("--ut", default="tm25_kalibrering.json")
+ARGS = _ap.parse_args()
 BINS = ((0, .5), (.5, .8), (.8, .95), (.95, 1.01))
 d = tm._records()
 G, GL, BY = d["G"], d["GL"], d["by"]
@@ -96,7 +102,8 @@ for k in range(1, 5):
             x["fold"] = k
             rows.append(x)
 
-R = {"plan": "analysplaner/2026-11-28-formelmodellen-tm25.md (sha eb6d6962)", "maskering": {}, "dok5": {}}
+R = {"plan": "analysplaner/2026-11-28-formelmodellen-tm25.md (sha eb6d6962)", "kalibrering": os.environ.get("RUNLM_CALIBRATION")
+     or "data/runlm_calibration.json", "dok": ARGS.dok, "maskering": {}, "dok5": {}}
 series = {
     "app_calibrate_gap": [(cal_gap(x["p_word"], x["word"], x), x["word_ok"], x["fold"]) for x in rows],
     "formel_calibrate_gap": [(cal_gap(x["p_word_formel"], x["word_formel"], x), x["word_ok_formel"], x["fold"]) for x in rows],
@@ -121,8 +128,8 @@ for name, s in series.items():
           f"(sagt {b['said']}, rätt {b['right']})" + (f"; omskattad (cv): ECE {st['omskattad_cv']['ece']}, ≥95 % {st['omskattad_cv']['sure']}"
                                                        if "omskattad_cv" in st else ""))
 
-if all(os.path.exists(T + f"dok5_formel_f{k}.json") for k in range(5)):
-    dk = [x for k in range(5) for x in json.load(open(T + f"dok5_formel_f{k}.json"))["rows"] if x["kind"] == "runsten" and x["gold_word"]]
+if all(os.path.exists(T + f"{ARGS.dok}_f{k}.json") for k in range(5)):
+    dk = [x for k in range(5) for x in json.load(open(T + f"{ARGS.dok}_f{k}.json"))["rows"] if x["kind"] == "runsten" and x["gold_word"]]
     for name, pk, ok in (("app_calibrate_words", "p", "word_ok"), ("formel_calibrate_words", "p_formel", "word_ok_formel"),
                          ("formel_q_calibrate_gap", "p_formel_q_gap", "word_ok_formel_q"),
                          ("app_calibrate_gap", "p_gap_app", "word_ok")):
@@ -131,4 +138,4 @@ if all(os.path.exists(T + f"dok5_formel_f{k}.json") for k in range(5)):
         R["dok5"][name] = st
         b = st["bins"][-1]
         print(f"dok5 {name:>24}: n {st['n']}, ECE {st['ece']}, ≥95 %: {b['n']} svar, {b['wrong']} fel")
-json.dump(R, open(T + "tm25_kalibrering.json", "w"), ensure_ascii=False, indent=1)
+json.dump(R, open(T + ARGS.ut, "w"), ensure_ascii=False, indent=1)

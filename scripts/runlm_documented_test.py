@@ -105,45 +105,14 @@ FORMEL_PLAN = "analysplaner/2026-11-28-formelmodellen-tm25.md (sha eb6d6962)"
 
 def formel_sim(fold: int, n_groups: int, per: int, cache: str | None):
     """The simulated gaps for the formula model's weights in part `fold`, made as in scripts/runlm_restore_test.py
-    --formel (sim_groups, make_model, draw, fill_gap with the app's flags), but from the stones the app's model for the
-    part learned from (textmodel.fold_of ≠ fold). Returns (training records, groups, simulated rows); kept in `cache`."""
-    import random
-
-    import scripts.runlm_restore_test as RT
-    from src import runlm_formel as formel
-    RT.args = RT.ap.parse_args(FORMEL_APP)
-    train_recs = [r for r in RT.V if tm.fold_of(r["signum"]) != fold]
+    --formel (scripts/runlm_formel_sim.simulate with the app's flags), from the stones the app's model for the part
+    learned from (textmodel.fold_of ≠ fold). Returns (training records, test stones, groups, simulated rows)."""
+    from scripts.runlm_formel_sim import simulate
     test_sigs = {r["signum"] for r in tm._records()["V"] if tm.fold_of(r["signum"]) == fold}
     sig = {"fold": fold, "app": FORMEL_APP, "groups": n_groups, "per_group": per, "plan": FORMEL_PLAN}
-    if cache and os.path.exists(cache):
-        c = json.load(open(cache))
-        if c["signature"] != sig:
-            sys.exit(f"{cache} gjordes med andra inställningar: {c['signature']} – ta bort filen")
-        print(f"del {fold}: simulerade luckor ur {cache}", flush=True)
-        return train_recs, test_sigs, c["groups"], c["sim"]
-    train_c = [(r, g) for r, g in RT.cands if tm.fold_of(r["signum"]) != fold]
-    groups = formel.sim_groups([r["signum"] for r, _ in train_c], n_groups, per, seed=2500 + fold)
-    by_sig = {r["signum"]: (r, g) for r, g in train_c}
-    sim = []
-    for gi, sigs in enumerate(groups):
-        held = set(sigs)
-        assert not held & test_sigs, "en provsten bland de simulerade luckorna"
-        mi = RT.make_model([r for r in train_recs if r["signum"] not in held], test_sigs | held)
-        infl_i = RT.infl_sets(mi)
-        srng, strng = random.Random(2600 + 10 * fold + gi), random.Random(2700 + 10 * fold + gi)
-        for i_, sg in enumerate(sigs, 1):
-            r, (groups_, gw) = by_sig[sg]
-            if i_ == 1 or i_ % 10 == 0:
-                print(f"del {fold}: simulerade luckor, grupp {gi + 1} av {len(groups)}, sten {i_} av {len(sigs)}", flush=True)
-            for gap in RT.draw(groups_, gw, srng, strng):
-                row = RT.fill_gap(mi, r, groups_, *gap, infl_i, formel_inputs=True)
-                if row is not None:
-                    sim.append({x: row[x] for x in ("sig", "kind", "n", "gold_word", "is_name", "word", "word_ok", "p_word",
-                                                    "words10", "ctx", "gap_ix")} | {"grp": gi})
-        del mi
-    if cache:
-        json.dump({"signature": sig, "groups": groups, "sim": sim}, open(cache, "w"), ensure_ascii=False)
+    train_recs, groups, sim = simulate(test_sigs, FORMEL_APP, fold, n_groups, per, cache, sig, f"del {fold}")
     return train_recs, test_sigs, groups, sim
+
 
 
 def formel_fields(x, gold, counts, beta, G, GL):
@@ -174,7 +143,8 @@ def formel_fields(x, gold, counts, beta, G, GL):
         x.update({"word_formel": x["word"], "p_formel": x["p"], "word_ok_formel": x["word_ok"], "formel_changed": False,
                   "word_formel_q": x["word"], "word_ok_formel_q": x["word_ok"], "p_formel_q": x["p"], "p_formel_q_gap": x["p"],
                   "p_word_formel": None, "p_word_formel_renorm": None, "p_gap_app": None, "formel_probs": [],
-                  "beta0_same": True})
+                  "beta0_same": True, "alts_formel": x.get("alts"), "alts_ok_formel": x.get("alts_ok"),
+                  "words_top": [(w, round(p, 8)) for w, p in sorted(words.items(), key=lambda kv: -kv[1])[:15]]})
         return x
     X = counts.features(items, ctx, gi)
     q = formel.rerank_probs(X, beta)
@@ -193,7 +163,12 @@ def formel_fields(x, gold, counts, beta, G, GL):
               "p_gap_app": (round(tm.calibrate_gap(p_app_raw, x["word"], n_lost, G), 4)
                             if (p_app_raw and x["word"] != "<unk>") else None),
               "formel_probs": [[w, round(float(v), 6)] for (w, _), v in zip(items, q, strict=False)],
-              "beta0_same": w_0 == x["word"]})
+              "beta0_same": w_0 == x["word"],
+              # the reranked distribution's five most probable words, as alts (the calibration inputs, dok_alts), and
+              # the top of the app's distribution (with <unk>), so that the inputs can be made again from the rows
+              "alts_formel": [(w, round(p, 3)) for w, p in sorted(d2.items(), key=lambda kv: -kv[1])[:5]],
+              "words_top": [(w, round(p, 8)) for w, p in sorted(words.items(), key=lambda kv: -kv[1])[:15]]})
+    x["alts_ok_formel"] = [ok(w) for w, _ in x["alts_formel"]]
     return x
 
 

@@ -1,0 +1,657 @@
+{
+ "dating_temperature": 1.7490062499999994,
+ "n": 2046,
+ "note": "Temperatur för dateringen ur språket (src/runlm.fit_temperature), skattad på dateringsprovet scripts/runlm_dating.py, 2026-10-15, med epokernas andel som förhandschans.",
+ "word_recal": {
+  "B": [
+   -3.269655269549514,
+   0.5546465717983554,
+   0.3371906751757064,
+   -0.11461419613034103,
+   1.2329234075528936,
+   0.035890176977003016
+  ],
+  "features": [
+   "1",
+   "logit(p)",
+   "log1p(frekvens för ordet, alla normaliseringar)",
+   "okänt i runtexterna (bara Eddan)",
+   "log(antal runor)",
+   "max(log P(stavning | ord), -12)"
+  ],
+  "target": "samma ord som Rundata (key)",
+  "n_words": 10702,
+  "n_inscriptions": 808,
+  "ece_raw": 0.08890598828882647,
+  "ece": 0.005034562242807173,
+  "config": {
+   "aligned": true,
+   "contexts": true,
+   "epoch": "inferred",
+   "medieval": false,
+   "adapt": 0.0,
+   "alpha": 100.0,
+   "kappa_e": 50.0,
+   "lm_beta": 200.0,
+   "levels": 5,
+   "epoch_lm": 1,
+   "lam_name": 0.05,
+   "lam_class": 0.2
+  },
+  "note": "Logistisk omräkning av ordens sannolikhet i läsningen (scripts/runlm_calibrate.py --write_recal, fem delar, 808 inskrifter med känt svar, 2026-10-16)."
+ },
+ "gap_recal": {
+  "B": [
+   -0.4438,
+   -1.7716,
+   -1.2376,
+   -1.6062,
+   0.6664,
+   0.7474,
+   0.7409,
+   0.2984,
+   -0.6488,
+   0.8884
+  ],
+  "top50": [
+   "a",
+   "and",
+   "at",
+   "biorn",
+   "bonda",
+   "bro",
+   "broþr",
+   "broþur",
+   "eft",
+   "eftir",
+   "en",
+   "faþur",
+   "gera",
+   "gerþi",
+   "goþan",
+   "guþ",
+   "hagva",
+   "han",
+   "hans",
+   "hialpi",
+   "i",
+   "kumbl",
+   "let",
+   "letu",
+   "lundi",
+   "merki",
+   "ok",
+   "resa",
+   "resti",
+   "restu",
+   "resþi",
+   "reta",
+   "risti",
+   "runar",
+   "sati",
+   "sin",
+   "sina",
+   "sten",
+   "stena",
+   "sun",
+   "sven",
+   "var",
+   "þansi",
+   "þena",
+   "þensa",
+   "þensi",
+   "þer",
+   "þesa",
+   "þesi",
+   "þorsten"
+  ],
+  "n": 632,
+  "documented": {
+   "n": 349,
+   "right": 0.693,
+   "ece_cv": 0.0249,
+   "brier_cv": 0.083,
+   "sure_cv": [
+    155,
+    0.987
+   ],
+   "runestones_only": true,
+   "constant": -1.1992,
+   "masked_constant": -0.7709,
+   "whole_word": 0.8884,
+   "source": "utdata/runlm_forfining/dok_egend"
+  },
+  "masked": {
+   "inside_word": {
+    "n": 694,
+    "right": 0.762,
+    "ece_cv": 0.0267,
+    "brier_cv": 0.0973,
+    "sure_cv": [
+     348,
+     0.96
+    ]
+   },
+   "whole_word": {
+    "n": 698,
+    "right": 0.597,
+    "ece_cv": 0.043,
+    "brier_cv": 0.1374,
+    "sure_cv": [
+     58,
+     0.966
+    ]
+   },
+   "source": "utdata/runlm_forfining/mask3",
+   "note": "judged at the masked level, against the masked words' own answers"
+  },
+  "ece_raw": 0.0314,
+  "ece_cv": 0.021,
+  "brier_raw": 0.0885,
+  "brier_cv": 0.0838,
+  "by_class": {
+   "formelord": {
+    "n": 351,
+    "right": 0.957,
+    "sure_raw": [
+     275,
+     0.985
+    ],
+    "sure_calibrated": [
+     275,
+     0.982
+    ]
+   },
+   "andra ord": {
+    "n": 90,
+    "right": 0.589,
+    "sure_raw": [
+     34,
+     0.971
+    ],
+    "sure_calibrated": [
+     29,
+     1.0
+    ]
+   },
+   "namn": {
+    "n": 149,
+    "right": 0.792,
+    "sure_raw": [
+     83,
+     0.976
+    ],
+    "sure_calibrated": [
+     55,
+     0.982
+    ]
+   },
+   "sammansatta namn": {
+    "n": 42,
+    "right": 0.524,
+    "sure_raw": [
+     10,
+     0.8
+    ],
+    "sure_calibrated": [
+     0,
+     null
+    ]
+   }
+  },
+  "source": "utdata/runlm_forfining/klass3_alla.json",
+  "note": "Ordet i en lucka, kalibrerat per ordklass (scripts/runlm_gap_calibrate.py); procenten gäller luckor av det dokumenterade slaget (documented)."
+ },
+ "gap_list": {
+  "theta": [
+   0.99367,
+   0.06464,
+   -0.15283,
+   -0.61314,
+   0.87337,
+   0.77926,
+   0.71765,
+   0.6501,
+   -0.29238,
+   0.60894,
+   -0.46851,
+   0.60448,
+   0.53267,
+   0.67765,
+   0.22624,
+   -0.25383,
+   0.15097,
+   -0.37926
+  ],
+  "classes": 4,
+  "kmax": 6,
+  "n": 2678,
+  "report": [
+   {
+    "label": "restored | runstenar | textmodel-16",
+    "n": 553,
+    "first_choice_right": 0.864376130198915,
+    "chosen_right": 0.840867992766727,
+    "ece": 0.08867836600410646,
+    "sure_n": 254,
+    "sure_right": 0.9960629921259843,
+    "bins": [
+     [
+      0.3,
+      0.458,
+      142
+     ],
+     [
+      0.663,
+      0.924,
+      79
+     ],
+     [
+      0.893,
+      0.949,
+      78
+     ],
+     [
+      0.989,
+      0.996,
+      254
+     ]
+    ]
+   },
+   {
+    "label": "restored | runstenar | ny (KV)",
+    "n": 553,
+    "first_choice_right": 0.864376130198915,
+    "chosen_right": 0.8589511754068716,
+    "ece": 0.07370744522048712,
+    "sure_n": 285,
+    "sure_right": 0.9964912280701754,
+    "bins": [
+     [
+      0.288,
+      0.5,
+      120
+     ],
+     [
+      0.677,
+      0.815,
+      65
+     ],
+     [
+      0.883,
+      0.94,
+      83
+     ],
+     [
+      0.991,
+      0.996,
+      285
+     ]
+    ]
+   },
+   {
+    "label": "documented | runstenar | textmodel-16",
+    "n": 358,
+    "first_choice_right": 0.6983240223463687,
+    "chosen_right": 0.723463687150838,
+    "ece": 0.023173416955858978,
+    "sure_n": 156,
+    "sure_right": 0.9871794871794872,
+    "bins": [
+     [
+      0.269,
+      0.298,
+      114
+     ],
+     [
+      0.648,
+      0.636,
+      44
+     ],
+     [
+      0.899,
+      0.977,
+      44
+     ],
+     [
+      0.993,
+      0.987,
+      156
+     ]
+    ]
+   },
+   {
+    "label": "documented | runstenar | ny (KV)",
+    "n": 358,
+    "first_choice_right": 0.6983240223463687,
+    "chosen_right": 0.7094972067039106,
+    "ece": 0.034863213849630065,
+    "sure_n": 167,
+    "sure_right": 0.9880239520958084,
+    "bins": [
+     [
+      0.288,
+      0.242,
+      99
+     ],
+     [
+      0.671,
+      0.565,
+      46
+     ],
+     [
+      0.896,
+      0.848,
+      46
+     ],
+     [
+      0.994,
+      0.988,
+      167
+     ]
+    ]
+   },
+   {
+    "label": "masked | runstenar | textmodel-16",
+    "n": 698,
+    "first_choice_right": 0.7650429799426934,
+    "chosen_right": 0.7435530085959885,
+    "ece": 0.04819052699830311,
+    "sure_n": 307,
+    "sure_right": 0.9511400651465798,
+    "bins": [
+     [
+      0.284,
+      0.267,
+      195
+     ],
+     [
+      0.658,
+      0.843,
+      83
+     ],
+     [
+      0.895,
+      0.929,
+      113
+     ],
+     [
+      0.987,
+      0.951,
+      307
+     ]
+    ]
+   },
+   {
+    "label": "masked | runstenar | ny (KV)",
+    "n": 698,
+    "first_choice_right": 0.7650429799426934,
+    "chosen_right": 0.7636103151862464,
+    "ece": 0.032766744599877815,
+    "sure_n": 351,
+    "sure_right": 0.9515669515669516,
+    "bins": [
+     [
+      0.264,
+      0.306,
+      157
+     ],
+     [
+      0.661,
+      0.685,
+      89
+     ],
+     [
+      0.899,
+      0.891,
+      101
+     ],
+     [
+      0.989,
+      0.952,
+      351
+     ]
+    ]
+   },
+   {
+    "label": "masked helt ord | runstenar | textmodel-16",
+    "n": 698,
+    "first_choice_right": 0.5916905444126075,
+    "chosen_right": 0.5773638968481375,
+    "ece": 0.0591726934213372,
+    "sure_n": 35,
+    "sure_right": 0.9714285714285714,
+    "bins": [
+     [
+      0.263,
+      0.266,
+      346
+     ],
+     [
+      0.667,
+      0.837,
+      196
+     ],
+     [
+      0.876,
+      0.934,
+      121
+     ],
+     [
+      0.968,
+      0.971,
+      35
+     ]
+    ]
+   },
+   {
+    "label": "masked helt ord | runstenar | ny (KV)",
+    "n": 698,
+    "first_choice_right": 0.5916905444126075,
+    "chosen_right": 0.5916905444126075,
+    "ece": 0.04952348080259638,
+    "sure_n": 51,
+    "sure_right": 0.9607843137254902,
+    "bins": [
+     [
+      0.249,
+      0.262,
+      317
+     ],
+     [
+      0.665,
+      0.783,
+      180
+     ],
+     [
+      0.876,
+      0.933,
+      150
+     ],
+     [
+      0.971,
+      0.961,
+      51
+     ]
+    ]
+   },
+   {
+    "label": "svår maskering | runstenar (ingick inte) | textmodel-16",
+    "n": 697,
+    "first_choice_right": 0.4734576757532281,
+    "chosen_right": 0.43615494978479197,
+    "ece": 0.0315560893711612,
+    "sure_n": 105,
+    "sure_right": 0.9428571428571428,
+    "bins": [
+     [
+      0.26,
+      0.234,
+      453
+     ],
+     [
+      0.644,
+      0.608,
+      74
+     ],
+     [
+      0.877,
+      0.831,
+      65
+     ],
+     [
+      0.986,
+      0.943,
+      105
+     ]
+    ]
+   },
+   {
+    "label": "svår maskering | runstenar (ingick inte) | ny",
+    "n": 697,
+    "first_choice_right": 0.4734576757532281,
+    "chosen_right": 0.460545193687231,
+    "ece": 0.046317859840599995,
+    "sure_n": 101,
+    "sure_right": 0.9306930693069307,
+    "bins": [
+     [
+      0.239,
+      0.258,
+      403
+     ],
+     [
+      0.636,
+      0.56,
+      116
+     ],
+     [
+      0.885,
+      0.753,
+      77
+     ],
+     [
+      0.987,
+      0.931,
+      101
+     ]
+    ]
+   },
+   {
+    "label": "svår maskering helt ord | runstenar (ingick inte) | textmodel-16",
+    "n": 675,
+    "first_choice_right": 0.09777777777777778,
+    "chosen_right": 0.08,
+    "ece": 0.2283515118656805,
+    "sure_n": 7,
+    "sure_right": 0.2857142857142857,
+    "bins": [
+     [
+      0.253,
+      0.044,
+      595
+     ],
+     [
+      0.635,
+      0.315,
+      54
+     ],
+     [
+      0.864,
+      0.474,
+      19
+     ],
+     [
+      0.974,
+      0.286,
+      7
+     ]
+    ]
+   },
+   {
+    "label": "svår maskering helt ord | runstenar (ingick inte) | ny",
+    "n": 675,
+    "first_choice_right": 0.09777777777777778,
+    "chosen_right": 0.07703703703703704,
+    "ece": 0.23474404555415343,
+    "sure_n": 8,
+    "sure_right": 0.25,
+    "bins": [
+     [
+      0.247,
+      0.045,
+      582
+     ],
+     [
+      0.633,
+      0.238,
+      63
+     ],
+     [
+      0.857,
+      0.409,
+      22
+     ],
+     [
+      0.975,
+      0.25,
+      8
+     ]
+    ]
+   }
+  ],
+  "top50": [
+   "a",
+   "and",
+   "at",
+   "biorn",
+   "bonda",
+   "bro",
+   "broþr",
+   "broþur",
+   "eft",
+   "eftir",
+   "en",
+   "faþur",
+   "gera",
+   "gerþi",
+   "goþan",
+   "guþ",
+   "hagva",
+   "han",
+   "hans",
+   "hialpi",
+   "i",
+   "kumbl",
+   "let",
+   "letu",
+   "lundi",
+   "merki",
+   "ok",
+   "resa",
+   "resti",
+   "restu",
+   "resþi",
+   "reta",
+   "risti",
+   "runar",
+   "sati",
+   "sin",
+   "sina",
+   "sten",
+   "stena",
+   "sun",
+   "sven",
+   "var",
+   "þansi",
+   "þena",
+   "þensa",
+   "þensi",
+   "þer",
+   "þesa",
+   "þesi",
+   "þorsten"
+  ],
+  "note": "Alla förslag i en lucka kalibrerade tillsammans (scripts/runlm_list_calibrate.py), på de dokumenterade luckornas nivå."
+ }
+}

@@ -1,0 +1,13 @@
+restored | runstenar | textmodel-16                                    n  553  förstaval 0.864  valt 0.841  ECE 0.089  ≥95 %: 254 rätt 0.996
+restored | runstenar | ny (KV)                                         n  553  förstaval 0.864  valt 0.859  ECE 0.074  ≥95 %: 285 rätt 0.996
+documented | runstenar | textmodel-16                                  n  358  förstaval 0.698  valt 0.723  ECE 0.023  ≥95 %: 156 rätt 0.987
+documented | runstenar | ny (KV)                                       n  358  förstaval 0.698  valt 0.709  ECE 0.035  ≥95 %: 167 rätt 0.988
+masked | runstenar | textmodel-16                                      n  698  förstaval 0.765  valt 0.744  ECE 0.048  ≥95 %: 307 rätt 0.951
+masked | runstenar | ny (KV)                                           n  698  förstaval 0.765  valt 0.764  ECE 0.033  ≥95 %: 351 rätt 0.952
+masked helt ord | runstenar | textmodel-16                             n  698  förstaval 0.592  valt 0.577  ECE 0.059  ≥95 %: 35 rätt 0.971
+masked helt ord | runstenar | ny (KV)                                  n  698  förstaval 0.592  valt 0.592  ECE 0.050  ≥95 %: 51 rätt 0.961
+svår maskering | runstenar (ingick inte) | textmodel-16                n  697  förstaval 0.473  valt 0.436  ECE 0.032  ≥95 %: 105 rätt 0.943
+svår maskering | runstenar (ingick inte) | ny                          n  697  förstaval 0.473  valt 0.461  ECE 0.046  ≥95 %: 101 rätt 0.931
+svår maskering helt ord | runstenar (ingick inte) | textmodel-16       n  675  förstaval 0.098  valt 0.080  ECE 0.228  ≥95 %: 7 rätt 0.286
+svår maskering helt ord | runstenar (ingick inte) | ny                 n  675  förstaval 0.098  valt 0.077  ECE 0.235  ≥95 %: 8 rätt 0.25
+skrivet till /Volumes/2TB/Antigrvity/Runes/aagaard-research/utdata/runlm_forfining/tm25/kalib_kontroll/runlm_calibration_kontroll.json

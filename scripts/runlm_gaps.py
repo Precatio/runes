@@ -18,8 +18,8 @@ import time
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from src.runlm import (DIV, Model, by_object, print_by_object, clean_translit, context, edda_tokens, is_runes, load_rundata, merge_runs,  # noqa: E402
-                       normtok, restore_all, runekey, sections, similarity, stone_divider_rate, viking)
+from src.runlm import (DIV, Model, by_object, print_by_object, clean_translit, context, decode, edda_tokens, is_runes, load_rundata,  # noqa: E402
+                       merge_runs, normtok, restore_all, runekey, sections, similarity, split_lost, stone_divider_rate, viking)
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -149,6 +149,59 @@ def gaps_of(r):
     return out
 
 
+def formel_flags(args):
+    """This test's settings as flags of the masking test (scripts/runlm_restore_test.py), for the formula model's
+    simulated gaps: they are filled the way this test fills its gaps (the same model, no contexts)."""
+    f = ["--lam_name", str(args.lam_name), "--lam_class", str(args.lam_class), "--lam_doc", str(args.lam_doc),
+         "--window", str(args.window), "--char_fills", str(args.char_fills), "--n_cands", str(args.n_cands),
+         "--tolerance", str(args.tolerance), "--near", str(args.near), "--near_km", str(args.near_km),
+         "--name_cands", str(args.name_cands)]
+    return f + [x for x, on in (("--context_cands", args.context_cands), ("--by_word", args.by_word),
+                                ("--area_lm", args.area_lm), ("--own_d", args.own_d)) if on]
+
+
+def formel_fold(args, k, test):
+    """The formula model's weights for part k: simulated gaps in the part's training stones (everything outside `test`),
+    scripts/runlm_formel_sim.simulate; nothing from the part's own stones (leak rule)."""
+    from scripts.runlm_formel_sim import simulate
+    from src import runlm_formel as formel
+    flags = formel_flags(args)
+    sig = {"klass3_fold": k, "flags": flags, "groups": args.formel_groups, "per_group": args.formel_sim,
+           "max_gaps": args.max_gaps, "countries": args.countries, "separate": args.separate,
+           "plan": "analysplaner/2026-11-28-formelmodellen-tm25.md (sha eb6d6962)"}
+    train_recs, groups, sim = simulate(set(test), flags, 100 + k, args.formel_groups, args.formel_sim, args.formel_cache, sig,
+                                       f"del {k}")
+    assert not set(test) & {r["signum"] for r in train_recs}
+    counts, beta, meta = formel.fit_fold(set(test), sim, train_recs, groups, args.formel, args.formel_l2)
+    meta = {"features": args.formel, "l2": args.formel_l2, "flags_sim": flags, **meta}
+    print(f"del {k}: formelmodellen β {meta['beta']} ur {meta['n_sim_reachable']} nåbara simulerade luckor (av {meta['n_sim']})",
+          flush=True)
+    return meta, counts, beta
+
+
+def formel_row(m, words, restored, ctx, gi, counts, beta):
+    """The formula model on one gap: the ten best words (not <unk>) reranked, their probabilities replaced by the
+    reranked ones times the ten's share; the first choice, its probability, the next three (as alts) and whether it
+    agrees with Rundata, as in the row's own fields."""
+    from src import runlm_formel as formel
+    items = [(w, p) for w, p in sorted(words.items(), key=lambda kv: -kv[1]) if w and w != "<unk>"][:formel.TOP]
+    d2 = dict(words)
+    q = []
+    if items:
+        q = formel.rerank_probs(counts.features(items, ctx, gi), beta)
+        s = sum(p for _, p in items)
+        for (w, _), qi in zip(items, q, strict=False):
+            d2[w] = float(qi) * s
+    srt = sorted(d2.items(), key=lambda kv: -kv[1])
+    word = srt[0][0] if srt else None
+    return {"word_formel": word, "p_formel": d2.get(word, 0.0) if word else 0.0,
+            "alts_formel": [(ww, round(pp, 3)) for ww, pp in srt[1:4]],
+            "agrees_formel": (m.lemma(word) == m.lemma(restored)) if (restored and word and word != "<unk>") else
+                             (False if restored else None),
+            "formel_probs": [[w, round(float(v), 6)] for (w, _), v in zip(items, q, strict=False)],
+            "words_top": [(w, round(p, 8)) for w, p in sorted(words.items(), key=lambda kv: -kv[1])[:15]]}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--max_gaps", type=int, default=1500)
@@ -169,6 +222,13 @@ def main(argv=None):
     ap.add_argument("--name_cands", type=int, default=0, help="namn ur namnled som passar de bevarade runorna (egen kvot)")
     ap.add_argument("--separate", action="store_true", help="fyll varje följd av förlorade runor för sig (som före 2026-10-16)")
     ap.add_argument("--countries", default="sv", help="länderna vars inskrifter söks igenom: sv, dk, no (kommaseparerat)")
+    ap.add_argument("--formel", default=None, choices=["pos", "agree", "both"],
+                    help="formelmodellen: omrangordning av de tio bästa orden i varje lucka (av som standard; textmodel-25-kandidat, "
+                         "analysplaner/2026-11-28-formelmodellen-tm25.md); fälten *_formel läggs till, de andra är desamma")
+    ap.add_argument("--formel_l2", type=float, default=1.0, help="formelmodellen: L2-straffet λ")
+    ap.add_argument("--formel_groups", type=int, default=4, help="formelmodellen: grupper av träningsstenar med simulerade luckor")
+    ap.add_argument("--formel_sim", type=int, default=40, help="formelmodellen: stenar per grupp")
+    ap.add_argument("--formel_cache", default=None, help="formelmodellen: fil för delens simulerade luckor (finns den används den)")
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
     wanted = set().union(*(COUNTRIES[c.strip()] for c in args.countries.split(",")))
@@ -188,11 +248,14 @@ def main(argv=None):
     for x in items:
         by_stone.setdefault(x[0]["signum"], []).append(x)
     rows = []
+    formel_meta = {}
     t0 = time.time()
     for k in range(5):
         if args.fold >= 0 and k != args.fold:
             continue
         test = {st for st in stones if fold[st] == k}
+        if args.formel:
+            formel_meta[k], fcounts, fbeta = formel_fold(args, k, test)
         m = Model([r for r in V if r["signum"] not in test], edda_tokens=ET, aligned=True, lam_name=args.lam_name, lam_class=args.lam_class, tolerance=args.tolerance,
                   lam_doc=args.lam_doc, area_lm=args.area_lm)
         for st in sorted(test):
@@ -225,6 +288,13 @@ def main(argv=None):
                 if not combos:
                     continue
                 best = dict(zip(gaps, combos[0][0], strict=False))
+                if args.formel:  # the model's reading of the text with the best fillings (as in scripts/luckprov.read_stone)
+                    fl = list(work)
+                    for sp_ in sorted(best, key=lambda x: (-x[0], -x[1])):
+                        fl[sp_[0]] = fl[sp_[0]][:sp_[1]] + best[sp_] + fl[sp_[0]][sp_[2]:]
+                    parts_, sg_ = split_lost(fl)
+                    _, path_, _, _ = decode(m, parts_, sg_, d=dr)
+                    fctx = [[w_, round(q_, 4)] for _, _, w_, q_ in path_]
                 for _, _, gap, w, tok, status in ys:
                     sp = member.get(gap)
                     if sp not in best:
@@ -244,6 +314,10 @@ def main(argv=None):
                                  "agrees": (m.lemma(word) == m.lemma(restored)) if (restored and word and word != "<unk>") else
                                            (False if restored else None),
                                  "context": " ".join(filled[max(0, gi - 2):gi + 3])})
+                    if args.formel:
+                        at = sum(len(x.replace("?", "")) for x in fl[:gi]) + len(fl[gi][:g0].replace("?", ""))
+                        ix = next((i_ for i_, (a_, b_, _, _) in enumerate(path_) if a_ <= at < b_), None)
+                        rows[-1].update(formel_row(m, words, restored, fctx if ix is not None else [], ix or 0, fcounts, fbeta))
         print(f"del {k + 1} klar efter {time.time() - t0:.0f} s; {len(rows)} luckor", flush=True)
 
     val = [x for x in rows if x["status"] == "återställt"]
@@ -259,7 +333,7 @@ def main(argv=None):
     print(f"luckor som Rundata inte återställer: {len(new)}; med modellens säkerhet ≥ 0,9: {sum(x['p'] >= 0.9 for x in new)}")
     for x in new[:25]:
         print(f"  {x['sig']:12} {x['carved']:16} → {x['fill']:5} ord: {x['word']} ({x['p']:.2f}) | {x['context']}")
-    json.dump({"settings": vars(args), "by_object": by_obj, "rows": rows}, open(args.out or os.path.join(ROOT, "utdata", "Malt", "runlm_luckor.json"), "w"),
+    json.dump({"settings": vars(args), "by_object": by_obj, "rows": rows, **({"formel": formel_meta} if args.formel else {})}, open(args.out or os.path.join(ROOT, "utdata", "Malt", "runlm_luckor.json"), "w"),
               ensure_ascii=False, indent=1)
 
 

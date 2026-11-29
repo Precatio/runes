@@ -133,3 +133,58 @@ fel. Valet mellan de två vägarna fattas inte här.
   - `dok5_sim_f0–f4.json`, de simulerade luckorna;
   - `dok5_av_f2.json`, kontrollen med flaggan av.
 - **Kalibreringen:** `tm25_kalibrering.py` och `tm25_kalibrering.json`.
+
+## 3. Omskattad kalibrering (2026-11-29, Viktors val: "Kalibrera om först")
+
+**Tåget.** Listkalibreringen (`gap_list`) är skattad om med formelmodellen påslagen, på samma sätt som textmodel-19
+(`tm25_kalib_pipeline.py`; tm19:s steg i `tm19_pipeline.py`):
+1. **dokalts:** dokumenterade luckor med formelmodellen och den levande kalibreringen. Körningen ger samma rader som
+   `dok5_formel` i alla fält. Som alts tas den omrangordnade fördelningens fem första ord.
+2. **klass3:** utgivarnas luckor (`runlm_gaps --formel`, tm19:s flaggor).
+   - Vikterna skattas på simulerade luckor i varje dels träningsstenar, med inventeringens egna inställningar (utan
+     stavningskontexter).
+   - Appens fält är desamma som i `tm19/klass3` i alla 848 rader.
+3. **Maskerade luckor:** `val_both_1_f0` och `prov_f1–4`, med de sex första orden i den omrangordnade fördelningen.
+   - **Avvikelse från tm19:** tm19 använde mask4, den enklare inställningen utan formelmodellen. Formelmodellen finns bara
+     i appens inställning.
+   - **Kontrollskattningen** (`kalib_kontroll/`) har appens inställning i maskeringen men ingen formelmodell. Den visar
+     att bytet av inställning ensamt inte flyttar de dokumenterade luckornas siffror mycket.
+4. **Skattningen:** `runlm_list_calibrate --write` skrev bara till `tm25/runlm_calibration_tm25.json`. Endast `gap_list`
+   skiljer sig från den levande filen, och den levande filen är orörd.
+
+**Korsvaliderat i skattningen** (runstenar, `kalib/fit_rapport.txt`): dokumenterade luckor ECE 0,025 och 162 svar ≥ 95 %,
+varav 98,8 % rätt. Utgivarnas luckor ECE 0,066 och 279 svar ≥ 95 %, varav 99,6 % rätt.
+
+**dok5 med formelmodellen och den nya kalibreringen** (`dok5_kal25_f*.json`, `dok5_kal25_sammanfattning.json`):
+
+| | rätt | svar ≥ 95 % | fel bland dem |
+|---|---|---|---|
+| textmodel-19 (appen i dag) | 252 | 158 | 2 |
+| formelmodellen, gammal kalibrering | 255 | 141 | 2 |
+| **formelmodellen, ny kalibrering** | **252** | **157** | **2** |
+| (valet direkt efter omrangordningen, ny kalibrering) | 253 | 157 | 2 |
+
+**Kravet håller, med minsta marginal: 252 rätt och 2 fel.** Detaljerna:
+- **Säkra svar:** den nya kalibreringen ger tillbaka de säkra svaren, 157 mot appens 158.
+- **Tre rätt färre än med den gamla kalibreringen:**
+  - Sm 96 *æftiR* (två luckor) går tillbaka till appens *§bovaldiR*.
+  - U 496 *þessun* blir *þá*.
+  - Alla tre har en procent under 20 %, så de säkra svaren påverkas inte.
+- **De säkra felen** är desamma: U 657 *halfdan* och N 184 *sun*.
+- **Att tänka på:** som i textmodel-19 är de dokumenterade luckorna med i skattningen. dok5 med den nya kalibreringen är
+  därför delvis ett prov på samma data. Den korsvaliderade siffran ovan (162 säkra, 98,8 %) är den ärliga.
+
+**Maskeringsprovet med den nya kalibreringen** (`tm25_kalibrering_kal25.json`):
+- **Listkalibreringen** (`calibrate_words`) på formelmodellen: ECE 0,059 och 310 svar ≥ 95 %, med 13 fel (95,8 % rätt).
+- **Med den gamla kalibreringen** var det ECE 0,078 och 250 svar med 8 fel. Appen i dag har 273 svar med 13 fel.
+- **Samma antal fel** som appen i dag alltså, men fler säkra svar. De maskerade luckorna är med i skattningen.
+- **`calibrate_gap` (gap_recal) är inte omskattad.** Planens villkor 3 bedömdes med den (248 svar, 7 fel) och står kvar.
+
+**Rätt ord i maskeringsprovet** (appens inställning, runstenar, veck 0–4):
+- inne i ord: 76,6 % → 77,1 %;
+- hela ord: 59,2 % → 60,2 %.
+
+## Inför bytet till textmodel-25 (görs av huvudsessionen)
+
+Se rapporten till huvudsessionen: inställningar och kod i `src/textmodel.py`, kalibreringsfilen, cacheversion, β per del,
+kandidatlistan, VALIDATION, dokumentation och tester.
