@@ -49,7 +49,13 @@ def complete(slices: list[dict]) -> list[dict]:
 
 def means(slices: list[dict]) -> list[float] | None:
     s = complete(slices)
-    return [float(np.mean([x[m] for x in s])) for m in METRICS] if s else None
+    if not s:
+        return None
+    from src.stone_compare import units
+    us, _ = units(s)
+    if not us or any(any(u.get(m) is None for m in METRICS) for u in us):
+        return [float(np.mean([x[m] for x in s])) for m in METRICS]
+    return [float(np.mean([u[m] for u in us])) for m in METRICS]
 
 
 def measurement_summary(analyses: list[dict]) -> dict:
@@ -168,15 +174,27 @@ def _grid(query_params: dict | None, corpus: list[dict], lookup, signum: str, fe
 
 
 def stone_tests(query_slices: list[dict], stones: list[dict], max_stones: int = 5, n_perm: int = 1000) -> dict:
-    """Permutationstest av alla mått samtidigt: stenen mot var och en av kandidatens uppmätta stenar."""
-    A = np.array([[s[m] for m in METRICS] for s in complete(query_slices)])
+    """Permutationstest av de stabila måtten (PROTOCOL.md P6): stenen mot var och en av kandidatens uppmätta stenar,
+    med runan som enhet när snitten bär runnummer (annars snitten)."""
+    from src.stone_compare import STABLE, units
+    q_comp = complete(query_slices)
+    qa, q_kind = units(q_comp)
     out = []
     for st in stones[:max_stones]:
-        if len(st["slices"]) < 2 or len(A) < 2:
+        sb = complete(st.get("slices") or [])
+        if len(sb) < 2 or len(q_comp) < 2:
             continue
-        B = np.array([[s[m] for m in METRICS] for s in st["slices"]])
+        ub, b_kind = units(sb)
+        unit_kind = "runa" if q_kind == b_kind == "runa" else "snitt"
+        ua = qa if unit_kind == "runa" else q_comp
+        ub_use = ub if unit_kind == "runa" else sb
+        A = np.array([[u[m] for m in STABLE] for u in ua if all(u.get(m) is not None for m in STABLE)], float)
+        B = np.array([[u[m] for m in STABLE] for u in ub_use if all(u.get(m) is not None for m in STABLE)], float)
+        if len(A) < 2 or len(B) < 2:
+            continue
         p = multivariate_permutation_test(A, B, n_perm=n_perm)["p_value"]
-        out.append({"signum": st["signum"], "n": len(B), "p_value": p, "compatible": p is not None and p >= 0.05})
+        out.append({"signum": st["signum"], "n": len(B), "unit": unit_kind, "p_value": p,
+                    "compatible": p is not None and p >= 0.05})
     k = sum(t["compatible"] for t in out)
     text = (f"Förenlig (p ≥ 0,05) med {k} av {len(out)} uppmätta stenar" if out else
             "Inga av ristarens stenar har tillräckligt många uppmätta tvärsnitt för ett test")

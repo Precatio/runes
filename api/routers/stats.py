@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from api.rundata import store
-from src.stats import METRICS, attribute, summarize_by_rune, summarize_slices, ward_clustering
+from src.stats import METRICS, attribute, hand_profile, summarize_by_rune, summarize_slices, ward_clustering
 
 router = APIRouter()
 
@@ -35,12 +35,16 @@ class AttributeRequest(BaseModel):
     query: Stone
     reference: list[Stone]
     min_per_carver: int = 2
+    residualize_material: bool = False
 
 
 def _means(stone: Stone) -> Optional[list[float]]:
     src = stone.means
     if not src and stone.slices:
-        src = {m: float(np.mean([s[m] for s in stone.slices if s.get(m) is not None])) for m in METRICS}
+        from src.stone_compare import units
+        us, _ = units(stone.slices)
+        src = {m: float(np.mean([u[m] for u in us if u.get(m) is not None]))
+               if any(u.get(m) is not None for u in us) else None for m in METRICS}
     if not src or any(src.get(m) is None for m in METRICS):
         return None
     return [float(src[m]) for m in METRICS]
@@ -77,6 +81,7 @@ def summarize(req: SummarizeRequest):
     runes = {s.get("rune_id") for s in slices if s.get("rune_id") is not None}
     return {"summary": summary, "means": means, "n": len(slices),
             "rune_summary": summarize_by_rune(slices) if len(runes) >= 2 else None,
+            "hand_profile": hand_profile(slices),
             "tool_heuristic": tool_heuristic(means["apex_vinkel_deg"], req.meta_stone, req.meta_weathering)}
 
 
@@ -174,7 +179,10 @@ def attribute_endpoint(req: AttributeRequest):
         from src.synthesis import material_family
         reference.append({"group": label, "label": s.label, "values": m,
                           "family": material_family(store().get(s.signum)) if s.signum else None})
-    result = attribute(reference, q, min_per_group=req.min_per_carver)
+    from src.synthesis import material_family
+    query_family = material_family(store().get(req.query.signum)) if req.query.signum else None
+    result = attribute(reference, q, min_per_group=req.min_per_carver,
+                       residualize_material=req.residualize_material, query_family=query_family)
     return {
         **result,
         "reference_size": len(reference),

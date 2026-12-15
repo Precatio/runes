@@ -120,7 +120,40 @@ def calculate_v_angle(x, z, harmonize_mm: float | None = None):
     # Använd lätt utjämning för att hitta en mer stabil apex och axlar
     k = n_mm(SMOOTH_MM)
     z_smooth = np.convolve(np.pad(z, (k // 2, k - 1 - k // 2), mode="edge"), np.ones(k) / k, mode="valid")
-    apex_idx = int(np.argmin(z_smooth))
+
+    # Planjustering mot den lokala stenytan (groove-8): när profilens ytterkanter utgör en lutande
+    # stenyta (inte en ren V-profil utan stenyta) roteras profilen kring x = 0 så att stenytan blir vågrät.
+    # Medelvärdet av ytterkanternas egna lutningar (inte sekanten mellan kanterna) fångar lokal lutning
+    # och upphäver svag välvning utan att dölja höjdsprång (avflagningar/sprickavsatser).
+    n = len(x)
+    tilt_rad = 0.0
+    m_edge = max(5, int(0.22 * n))
+    if n >= 24 and 2 * m_edge < n - 4:
+        l_idx = np.arange(0, m_edge)
+        r_idx = np.arange(n - m_edge, n)
+        l_top = l_idx[z_smooth[l_idx] >= np.median(z_smooth[l_idx])]
+        r_top = r_idx[z_smooth[r_idx] >= np.median(z_smooth[r_idx])]
+        li = l_top if len(l_top) >= 4 else l_idx
+        ri = r_top if len(r_top) >= 4 else r_idx
+        sl_l = float(np.polyfit(x[li], z_smooth[li], 1)[0])
+        sl_r = float(np.polyfit(x[ri], z_smooth[ri], 1)[0])
+        # Bara när ytterkanterna inte själva är två branta motsatta V-väggar och lutar ungefär lika
+        if not (sl_l < -0.35 and sl_r > 0.35) and abs(sl_l - sl_r) < 0.55:
+            tilt_slope = 0.5 * (sl_l + sl_r)
+            tilt_rad = float(np.clip(np.arctan(tilt_slope), -np.radians(35.0), np.radians(35.0)))
+            if abs(tilt_rad) > 1e-4:
+                ct, st = float(np.cos(tilt_rad)), float(np.sin(tilt_rad))
+                z0 = float(np.interp(0.0, x, z_smooth))
+                xr = x * ct + (z - z0) * st
+                zr = -x * st + (z - z0) * ct + z0
+                order = np.argsort(xr)
+                x, z = xr[order], zr[order]
+                z_smooth = np.convolve(np.pad(z, (k // 2, k - 1 - k // 2), mode="edge"),
+                                       np.ones(k) / k, mode="valid")
+
+    # Sök apex i profilens inre del (70 %) så att en fallande stenkant i fönstrets ytterkant inte lurar botten
+    lo_c, hi_c = int(0.15 * n), int(0.85 * n)
+    apex_idx = (lo_c + int(np.argmin(z_smooth[lo_c:hi_c]))) if hi_c > lo_c + 4 else int(np.argmin(z_smooth))
 
     # Beräkna derivatan (lutningen) för att hitta när plan stenyta börjar
     dz = np.gradient(z_smooth, x)
@@ -140,8 +173,8 @@ def calculate_v_angle(x, z, harmonize_mm: float | None = None):
             break
 
     # Hitta höger axel
-    right_shoulder = len(x) - 1
-    for i in range(apex_idx + 1, len(x)):
+    right_shoulder = n - 1
+    for i in range(apex_idx + 1, n):
         if abs(dz[i]) < slope_threshold and z_smooth[i] >= right_top:
             right_shoulder = i
             break
@@ -150,17 +183,17 @@ def calculate_v_angle(x, z, harmonize_mm: float | None = None):
     if apex_idx - left_shoulder < n_mm(SHOULDER_MIN_MM):
         left_shoulder = max(0, apex_idx - n_mm(SHOULDER_FALLBACK_MM))
     if right_shoulder - apex_idx < n_mm(SHOULDER_MIN_MM):
-        right_shoulder = min(len(x) - 1, apex_idx + n_mm(SHOULDER_FALLBACK_MM))
+        right_shoulder = min(n - 1, apex_idx + n_mm(SHOULDER_FALLBACK_MM))
 
     x_left, z_left = x[left_shoulder:apex_idx], z[left_shoulder:apex_idx]
-    x_right, z_right = x[apex_idx+1:right_shoulder], z[apex_idx+1:right_shoulder]
-    
+    x_right, z_right = x[apex_idx + 1:right_shoulder + 1], z[apex_idx + 1:right_shoulder + 1]
+
     # Om arrayerna är tomma pga konstiga snitt, fallback till original
     if len(x_left) < 2 or len(x_right) < 2:
         x_left, z_left = x[:apex_idx], z[:apex_idx]
-        x_right, z_right = x[apex_idx+1:], z[apex_idx+1:]
-        left_shoulder, right_shoulder = 0, len(x)-1
-    
+        x_right, z_right = x[apex_idx + 1:], z[apex_idx + 1:]
+        left_shoulder, right_shoulder = 0, n - 1
+
     # Anpassa väggarna bara mellan 20 % och 80 % av spårdjupet: den rundade botten och
     # spårkanten (läppen) planar annars ut väggarna och ger för stor vinkel (metod groove-3).
     z_bottom = z[apex_idx]
@@ -170,51 +203,83 @@ def calculate_v_angle(x, z, harmonize_mm: float | None = None):
     from scipy.stats import linregress  # here, not at the top: scipy.stats takes about a second to import
     res_left = linregress(x_left, z_left)
     res_right = linregress(x_right, z_right)
-    
+
     k1, k2 = res_left.slope, res_right.slope
     # Väggarnas riktningar ut från apex: vänster vägg mot -x, höger mot +x.
     # (Med båda vektorerna mot +x blir resultatet supplementvinkeln, 180° - V.)
     v1, v2 = np.array([-1, -k1]), np.array([1, k2])
-    
+
     cos_theta = np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2))
     cos_theta = np.clip(cos_theta, -1.0, 1.0)
-    
-    depth = abs(np.min(z[left_shoulder:right_shoulder]) - np.max(z[left_shoulder:right_shoulder]))
-    # Bredd: där väggarnas linjer når stenytans nivå precis utanför spårkanterna (medel av sidorna)
-    rim_left = np.max(z[max(0, left_shoulder - n_mm(RIM_MM)):left_shoulder + 1])
-    rim_right = np.max(z[right_shoulder:right_shoulder + n_mm(RIM_MM) + 1])
+
+    # Bredd och djup relativt spårkanternas korda (groove-8): minskar känslighet för lokal lutning och ojämn kant
+    rim_left = float(np.max(z[max(0, left_shoulder - n_mm(RIM_MM)):left_shoulder + 1]))
+    rim_right = float(np.max(z[right_shoulder:min(n, right_shoulder + n_mm(RIM_MM) + 1)]))
+    dx_rim = max(float(x[right_shoulder] - x[left_shoulder]), 1e-6)
+    t_apex = float(np.clip((x[apex_idx] - x[left_shoulder]) / dx_rim, 0.0, 1.0))
+    rim_at_apex = rim_left + t_apex * (rim_right - rim_left)
+    z_min_groove = float(np.min(z[left_shoulder:right_shoulder + 1]))
+    depth = max(0.0, rim_at_apex - z_min_groove)
+    rim_step_ratio = abs(rim_left - rim_right) / max(depth, 1e-6)
     rim = 0.5 * (rim_left + rim_right)
-    if k1 < 0 < k2:
+    valid_walls = bool(k1 < 0 < k2)
+    if valid_walls:
         width = abs((rim - res_right.intercept) / k2 - (rim - res_left.intercept) / k1)
     else:
-        width = abs(x[right_shoulder] - x[left_shoulder])
-    dw_ratio = depth / width if width > 0 else 0
-    
-    # Calculate R_b (Bottenradie) using parabolic fit near apex
-    apex_pts_idx = slice(max(0, apex_idx - n_mm(BOTTOM_FIT_MM)), min(len(x), apex_idx + n_mm(BOTTOM_FIT_MM) + 1))
+        width = abs(float(x[right_shoulder] - x[left_shoulder]))
+    dw_ratio = depth / width if width > 0 else 0.0
+
+    # Profilform (groove-8): fyllnadsgrad Area/(bredd*djup) (~0.50 för V-spår, ~0.70–0.78 för U-spår)
+    # och breddkvot w_75/w_25 (skiljer spetsigt från rundat verktyg oberoende av skala och punkttäthet)
+    seg_x = x[left_shoulder:right_shoulder + 1]
+    seg_z = z[left_shoulder:right_shoulder + 1]
+    chord = rim_left + (seg_x - x[left_shoulder]) / dx_rim * (rim_right - rim_left)
+    below = np.maximum(0.0, chord - seg_z)
+    area = float(np.trapezoid(below, seg_x)) if len(seg_x) >= 2 else 0.0
+    fullness = float(np.clip(area / (width * depth), 0.0, 1.5)) if (width > 0 and depth > 0) else float("nan")
+
+    def _width_at(frac: float) -> float:
+        idx_b = np.nonzero(below >= frac * depth)[0]
+        return float(seg_x[idx_b[-1]] - seg_x[idx_b[0]]) if len(idx_b) >= 2 else float("nan")
+
+    w25, w75 = _width_at(0.25), _width_at(0.75)
+    width_ratio = float(w75 / w25) if (np.isfinite(w25) and w25 > 0 and np.isfinite(w75)) else float("nan")
+
+    # Calculate R_b (Bottenradie) using centred parabolic fit over adaptive bottom window (positive curvature only)
+    fit_half = min(BOTTOM_FIT_MM, max(0.4, 0.30 * width)) if width > 0 else BOTTOM_FIT_MM
+    apex_pts_idx = slice(max(0, apex_idx - n_mm(fit_half)), min(n, apex_idx + n_mm(fit_half) + 1))
     x_apex, z_apex = x[apex_pts_idx], z[apex_pts_idx]
     if len(x_apex) >= 3:
-        p = np.polyfit(x_apex, z_apex, 2)
-        a = p[0]
-        Rb = abs(1.0 / (2 * a)) if a != 0 else 0
+        p = np.polyfit(x_apex - x[apex_idx], z_apex, 2)
+        a = float(p[0])
+        Rb = min(25.0, 1.0 / (2.0 * a)) if a > 1e-4 else 0.0
     else:
-        Rb = 0
-        
+        Rb = 0.0
+
     # Calculate Ytråhet (R_a) as mean absolute deviation from linear fits
     z_fit_left = k1 * x_left + res_left.intercept
-    Ra_left = np.mean(np.abs(z_left - z_fit_left)) if len(z_left) > 0 else 0
+    Ra_left = np.mean(np.abs(z_left - z_fit_left)) if len(z_left) > 0 else 0.0
     z_fit_right = k2 * x_right + res_right.intercept
-    Ra_right = np.mean(np.abs(z_right - z_fit_right)) if len(z_right) > 0 else 0
+    Ra_right = np.mean(np.abs(z_right - z_fit_right)) if len(z_right) > 0 else 0.0
     Ra = (Ra_left + Ra_right) / 2.0
-    
+
+    asym_signed = (float(np.degrees(np.arctan(abs(1.0 / k2))) - np.degrees(np.arctan(abs(1.0 / k1))))
+                   if (k1 != 0 and k2 != 0) else float("nan"))
+
     return {
-        "apex_vinkel_deg": np.degrees(np.arccos(cos_theta)),
-        "asymmetri_deg": abs(np.degrees(np.arctan(abs(1/k1))) - np.degrees(np.arctan(abs(1/k2)))),
-        "spårdjup_mm": depth,
-        "spårbredd_mm": width,
-        "djup_bredd_kvot": dw_ratio,
-        "bottenradie_mm": Rb,
-        "ytråhet_mm": Ra,
+        "apex_vinkel_deg": float(np.degrees(np.arccos(cos_theta))),
+        "asymmetri_deg": float(abs(asym_signed)) if np.isfinite(asym_signed) else float("nan"),
+        "asymmetri_riktad_deg": asym_signed,
+        "spårdjup_mm": float(depth),
+        "spårbredd_mm": float(width),
+        "djup_bredd_kvot": float(dw_ratio),
+        "bottenradie_mm": float(Rb),
+        "ytråhet_mm": float(Ra),
+        "fyllnadsgrad": fullness,
+        "breddkvot_75_25": width_ratio,
+        "rim_step_ratio": float(rim_step_ratio),
+        "surface_tilt_deg": float(np.degrees(tilt_rad)),
+        "valid_walls": valid_walls,
         "fit_r2": float(min(res_left.rvalue ** 2, res_right.rvalue ** 2)),
         "point_spacing_mm": spacing,
         "x": x, "z": z,  # the resampled profile that the indices below refer to
@@ -222,7 +287,7 @@ def calculate_v_angle(x, z, harmonize_mm: float | None = None):
         "fit_right": (res_right.slope, res_right.intercept),
         "apex_idx": apex_idx,
         "left_shoulder": left_shoulder,
-        "right_shoulder": right_shoulder
+        "right_shoulder": right_shoulder,
     }
 
 def plot_profile(x, z, analysis_results, output_path):

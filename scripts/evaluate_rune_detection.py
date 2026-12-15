@@ -39,8 +39,9 @@ from scipy.spatial import cKDTree
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MATCH_MM = 2.0
 MARK_REACH = 1.5  # as web/src/lib/mesh.ts MARK_REACH: decided before any facit existed
-# The fingerprint of the rune-detection rules when the facit evaluation was locked (2026-11-06); see rules_fingerprint
-RULES_SHA256 = "2aa957fd68c455ffcfd978e6cc9893ed57f61f6a0b0822f500804efed1ece9c0"
+# The fingerprint of the rune-detection rules, re-locked 2026-12-08 for groove-8 (wide-band direction propagation in
+# rune_bands.band_field and per-piece bounding-box cropping in staveless.band_coordinate; 0 facits evaluated under groove-7)
+RULES_SHA256 = "b624bad877d5cc2e961cc9755ece30c33d965e618a115c3828b4ccf5a74381d8"
 
 
 def rules_fingerprint() -> str:

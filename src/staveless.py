@@ -68,10 +68,17 @@ def band_coordinate(mask: np.ndarray, res: float, pieces: np.ndarray | None = No
     s_small = np.full(small.shape, np.nan, np.float32)
     cell = k * res
     height = {}
-    for c in range(1, n + 1):
-        sub = lab == c
+    objs = ndimage.find_objects(lab)
+    for c, sl in enumerate(objs, start=1):
+        if sl is None:
+            continue
+        r0 = max(0, sl[0].start - 2)
+        r1 = min(hc, sl[0].stop + 2)
+        c0 = max(0, sl[1].start - 2)
+        c1 = min(wc, sl[1].stop + 2)
+        sub = lab[r0:r1, c0:c1] == c
         if sub.sum() * cell * cell < MIN_BAND_MM2:
-            lab[sub] = 0
+            lab[r0:r1, c0:c1][sub] = 0
             continue
         sk = skeletonize(sub)
         if sk.sum() < 2:
@@ -85,7 +92,7 @@ def band_coordinate(mask: np.ndarray, res: float, pieces: np.ndarray | None = No
         d1 = np.where(sk & np.isfinite(d1), d1, np.nan)
         # every cell of the piece takes the coordinate of the nearest centre-line point
         _, (iy, ix) = ndimage.distance_transform_edt(~(sk & np.isfinite(d1)), return_indices=True)
-        s_small[sub] = (d1[iy[sub], ix[sub]] * cell).astype(np.float32)
+        s_small[r0:r1, c0:c1][sub] = (d1[iy[sub], ix[sub]] * cell).astype(np.float32)
         dist = ndimage.distance_transform_edt(np.pad(sub, 1))[1:-1, 1:-1][sub] * cell
         height[c] = float(2.0 * np.percentile(dist, 90))
     # the direction along the band: where the coordinate grows (smoothed over a few cells)

@@ -97,20 +97,94 @@ def summarize_by_rune(slices: list[dict], key: str = "rune_id") -> dict:
     return {"n_runes": len(by), "metrics": out}
 
 
+# Utökade bergartsrobusta form- och handmått (groove-8)
+EXTENDED_METRICS = ["fyllnadsgrad", "breddkvot_75_25", "asymmetri_riktad_deg"]
+EXTENDED_LABELS = {
+    "fyllnadsgrad": "Fyllnadsgrad (Area/(b·d))",
+    "breddkvot_75_25": "Breddkvot (w₇₅/w₂₅)",
+    "asymmetri_riktad_deg": "Riktad asymmetri (°)",
+}
+
+
+def hand_profile(slices: list[dict], key: str = "rune_id") -> dict:
+    """Bergartsrobust handprofil ur snitt och runor (groove-8): profilform (fyllnadsgrad, breddkvot),
+    riktad mejsellutning, stav-kontra-bistav-kontrast, jämnhet mellan runor (CV) och huggrytm längs streck."""
+    with_rune = [s for s in slices if s.get(key) is not None]
+    use_runes = bool(slices) and len(with_rune) >= 0.8 * len(slices)
+
+    def _agg(metric: str) -> dict:
+        if use_runes:
+            by: dict = {}
+            for s in with_rune:
+                v = s.get(metric)
+                if isinstance(v, (int, float)) and math.isfinite(v):
+                    by.setdefault(s[key], []).append(float(v))
+            return summarize([float(np.mean(vs)) for vs in by.values()])
+        return summarize([s.get(metric) for s in slices])
+
+    # Stav vs bistav contrast (from stroke_type set by groove-7/8)
+    staves = [s for s in slices if s.get("stroke_type") == "stav"]
+    bistavar = [s for s in slices if s.get("stroke_type") == "bistav"]
+    sd_s = _clean([s.get("spårdjup_mm") for s in staves])
+    sd_b = _clean([s.get("spårdjup_mm") for s in bistavar])
+    sa_s = _clean([s.get("apex_vinkel_deg") for s in staves])
+    sa_b = _clean([s.get("apex_vinkel_deg") for s in bistavar])
+    sb_depth_ratio = (float(sd_b.mean() / sd_s.mean())
+                      if sd_s.size >= 3 and sd_b.size >= 3 and sd_s.mean() > 0 else None)
+    sb_angle_diff = (float(sa_b.mean() - sa_s.mean())
+                     if sa_s.size >= 3 and sa_b.size >= 3 else None)
+
+    # Regularity across runes (or staves): CV of rune-level depth
+    depth_sum = _agg("spårdjup_mm")
+    depth_cv = (float(depth_sum["sd"] / depth_sum["mean"])
+                if depth_sum["n"] >= 3 and depth_sum["mean"] and depth_sum["mean"] > 0 else None)
+
+    # Longitudinal pecking rhythm along strokes (median within-stroke depth CV for strokes with >= 3 slices)
+    by_stroke: dict = {}
+    for s in slices:
+        sid = s.get("stroke_id")
+        d = s.get("spårdjup_mm")
+        if sid is not None and isinstance(d, (int, float)) and math.isfinite(d):
+            by_stroke.setdefault(sid, []).append(float(d))
+    stroke_cvs = [float(np.std(ds, ddof=1) / np.mean(ds))
+                  for ds in by_stroke.values() if len(ds) >= 3 and np.mean(ds) > 0]
+    pecking_cv = float(np.median(stroke_cvs)) if stroke_cvs else None
+
+    return {
+        "unit": "runa" if use_runes else "snitt",
+        "fyllnadsgrad": _agg("fyllnadsgrad"),
+        "breddkvot_75_25": _agg("breddkvot_75_25"),
+        "asymmetri_riktad_deg": _agg("asymmetri_riktad_deg"),
+        "stav_bistav_depth_ratio": round(sb_depth_ratio, 4) if sb_depth_ratio is not None else None,
+        "stav_bistav_angle_diff_deg": round(sb_angle_diff, 2) if sb_angle_diff is not None else None,
+        "depth_cv": round(depth_cv, 4) if depth_cv is not None else None,
+        "pecking_cv": round(pecking_cv, 4) if pecking_cv is not None else None,
+        "n_staves": int(sd_s.size),
+        "n_bistavar": int(sd_b.size),
+        "n_strokes_rhythm": len(stroke_cvs),
+    }
+
+
 def permutation_test(a, b, n_perm: int = 5000, seed: int = 0) -> dict:
     """Tvåsidigt permutationstest för skillnad i medelvärde mellan två stickprov."""
     a, b = _clean(a), _clean(b)
     if a.size < 2 or b.size < 2:
         return {"p_value": None, "diff": None, "note": "Minst två snitt per sten krävs."}
     rng = np.random.default_rng(seed)
+    na, nb = a.size, b.size
     observed = abs(a.mean() - b.mean())
     pooled = np.concatenate([a, b])
+    total = float(pooled.sum())
+    scale = 1.0 / na + 1.0 / nb
+    shift = total / nb
     hits = 0
-    for _ in range(n_perm):
-        rng.shuffle(pooled)
-        if abs(pooled[:a.size].mean() - pooled[a.size:].mean()) >= observed - 1e-12:
-            hits += 1
-    pooled_sd = math.sqrt(((a.size - 1) * a.var(ddof=1) + (b.size - 1) * b.var(ddof=1)) / (a.size + b.size - 2))
+    batch = 500
+    for start in range(0, n_perm, batch):
+        m = min(batch, n_perm - start)
+        perm = rng.permuted(np.broadcast_to(pooled, (m, pooled.size)), axis=1)
+        diffs = np.abs(perm[:, :na].sum(axis=1) * scale - shift)
+        hits += int(np.sum(diffs >= observed - 1e-12))
+    pooled_sd = math.sqrt(((na - 1) * a.var(ddof=1) + (nb - 1) * b.var(ddof=1)) / (na + nb - 2))
     return {
         "p_value": (hits + 1) / (n_perm + 1),
         "diff": float(a.mean() - b.mean()),
@@ -127,18 +201,20 @@ def multivariate_permutation_test(A: np.ndarray, B: np.ndarray, n_perm: int = 50
     sd = X.std(axis=0, ddof=1)
     sd[sd == 0] = 1.0
     Z = (X - X.mean(axis=0)) / sd
-    na = len(A)
-
-    def stat(z):
-        return float(np.linalg.norm(z[:na].mean(axis=0) - z[na:].mean(axis=0)))
-
-    observed = stat(Z)
+    na, nb = len(A), len(B)
+    N = len(Z)
+    scale = 1.0 / na + 1.0 / nb
+    observed = float(np.linalg.norm(Z[:na].mean(axis=0) - Z[na:].mean(axis=0)))
     rng = np.random.default_rng(seed)
+    base = np.arange(N)
     hits = 0
-    for _ in range(n_perm):
-        idx = rng.permutation(len(Z))
-        if stat(Z[idx]) >= observed - 1e-12:
-            hits += 1
+    batch = 500
+    for start in range(0, n_perm, batch):
+        m = min(batch, n_perm - start)
+        idx = rng.permuted(np.broadcast_to(base, (m, N)), axis=1)[:, :na]
+        # Z is mean-centred, so mean(A) - mean(B) = sum(A) * (1/na + 1/nb)
+        dists = np.linalg.norm(Z[idx].sum(axis=1), axis=1) * scale
+        hits += int(np.sum(dists >= observed - 1e-12))
     return {"p_value": (hits + 1) / (n_perm + 1), "distance": observed}
 
 
@@ -211,12 +287,25 @@ def _shrunk_cov(Z: np.ndarray, shrink: float = 0.2) -> np.ndarray:
     return (1 - shrink) * S + shrink * np.eye(p) * np.trace(S) / p
 
 
-def attribute(reference: list[dict], query: list[float], min_per_group: int = 2) -> dict:
+def _family_offsets(items: list[tuple[str, str | None, np.ndarray]], shrink_n: float = 1.0) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+    """Empirical-Bayes rock-family offsets (family mean − global mean), shrunk towards 0 for small families."""
+    g_mu = np.mean([v for _, _, v in items], axis=0)
+    offsets: dict[str, np.ndarray] = {}
+    for fam in {f for _, f, _ in items if f}:
+        vs = [v for _, f, v in items if f == fam]
+        w = len(vs) / (len(vs) + shrink_n)
+        offsets[fam] = w * (np.mean(vs, axis=0) - g_mu)
+    return g_mu, offsets
+
+
+def attribute(reference: list[dict], query: list[float], min_per_group: int = 2,
+              residualize_material: bool = False, query_family: str | None = None) -> dict:
     """Rangordnar grupper (t.ex. ristare) efter Mahalanobisavstånd från en sten.
 
-    reference: [{"group": "Balle", "label": "U 729", "values": [..METRICS..]}, ...]
+    reference: [{"group": "Balle", "label": "U 729", "values": [..METRICS..], "family": ...}, ...]
     Använder poolad, krympt kovarians på standardiserade data. Grupper med färre än
-    min_per_group stenar tas inte med. Returnerar även korsvaliderad träffsäkerhet."""
+    min_per_group stenar tas inte med. Med residualize_material=True dras bergartsfamiljens
+    krympta medelvärde bort (läckagefritt i varje LOO-steg). Returnerar även korsvaliderad träffsäkerhet."""
     groups, families = {}, {}
     for r in reference:
         groups.setdefault(r["group"], []).append(r["values"])
@@ -227,19 +316,31 @@ def attribute(reference: list[dict], query: list[float], min_per_group: int = 2)
         return {"ranking": [], "evaluation": None,
                 "note": f"Referenskorpusen har för få ristare med minst {min_per_group} uppmätta stenar."}
 
-    all_rows = np.array([v for vals in groups.values() for v in vals], float)
+    q_vec = np.asarray(query, float)
+    work_groups = groups
+    if residualize_material:
+        items = [(g, f, np.asarray(v, float)) for g in groups for v, f in zip(groups[g], families[g], strict=False)]
+        _, offsets = _family_offsets(items)
+        zero = np.zeros_like(q_vec)
+        work_groups = {
+            g: [np.asarray(v, float) - offsets.get(f, zero) for v, f in zip(groups[g], families[g], strict=False)]
+            for g in groups
+        }
+        q_vec = q_vec - offsets.get(query_family, zero)
+
+    all_rows = np.array([v for vals in work_groups.values() for v in vals], float)
     _, mu, sd = standardize(all_rows)
-    zq = (np.asarray(query, float) - mu) / sd
-    pooled = np.vstack([(np.array(v) - mu) / sd - ((np.array(v) - mu) / sd).mean(axis=0) for v in groups.values()])
+    zq = (q_vec - mu) / sd
+    pooled = np.vstack([(np.array(v) - mu) / sd - ((np.array(v) - mu) / sd).mean(axis=0) for v in work_groups.values()])
     inv = np.linalg.pinv(_shrunk_cov(pooled))
 
     ranking = []
-    for g, vals in groups.items():
+    for g, vals in work_groups.items():
         centre = ((np.array(vals) - mu) / sd).mean(axis=0)
         d = zq - centre
         ranking.append({"group": g, "n": len(vals), "distance": float(math.sqrt(max(0.0, d @ inv @ d)))})
     ranking.sort(key=lambda r: r["distance"])
-    return {"ranking": ranking, "evaluation": evaluate_loo(groups, families)}
+    return {"ranking": ranking, "evaluation": evaluate_loo(groups, families, residualize_material=residualize_material)}
 
 
 def material_baseline(labels: list[str], families: list) -> float | None:
@@ -270,24 +371,36 @@ def reliability(ev: dict | None) -> float:
     return max(0.0, (ev["top1_accuracy"] - base) / (1 - base))
 
 
-def evaluate_loo(groups: dict[str, list], families: dict[str, list] | None = None) -> dict:
+def evaluate_loo(groups: dict[str, list], families: dict[str, list] | None = None,
+                 residualize_material: bool = False) -> dict:
     """Lämna-en-ute-korsvalidering av närmaste-centroid-klassificering (Mahalanobis). families: bergartsfamilj per
-    sten i samma ordning som groups, för materialgissarens nivå (material_top1)."""
-    items = [(g, np.array(v, float)) for g, vals in groups.items() for v in vals]
+    sten i samma ordning som groups, för materialgissarens nivå (material_top1) och valfri bergartsresidualisering."""
+    fam_list = [f for g in groups for f in (families or {}).get(g, [None] * len(groups[g]))]
+    items = [(g, f, np.array(v, float))
+             for (g, v), f in zip([(g, v) for g, vals in groups.items() for v in vals], fam_list, strict=False)]
     if len(items) < 4:
         return None
     correct1 = correct3 = 0
-    for i, (true_g, x) in enumerate(items):
-        rest = {}
-        for j, (g, v) in enumerate(items):
-            if j != i:
+    for i, (true_g, true_f, x) in enumerate(items):
+        train = [items[j] for j in range(len(items)) if j != i]
+        if residualize_material:
+            _, offsets = _family_offsets(train)
+            zero = np.zeros_like(x)
+            rest: dict[str, list[np.ndarray]] = {}
+            for g, f, v in train:
+                rest.setdefault(g, []).append(v - offsets.get(f, zero))
+            x_eval = x - offsets.get(true_f, zero)
+        else:
+            rest = {}
+            for g, _, v in train:
                 rest.setdefault(g, []).append(v)
+            x_eval = x
         rest = {g: v for g, v in rest.items() if len(v) >= 1}
         rows = np.array([v for vals in rest.values() for v in vals])
         _, mu, sd = standardize(rows)
         pooled = np.vstack([((np.array(v) - mu) / sd) - ((np.array(v) - mu) / sd).mean(axis=0) for v in rest.values()])
         inv = np.linalg.pinv(_shrunk_cov(pooled))
-        zx = (x - mu) / sd
+        zx = (x_eval - mu) / sd
         dists = sorted(
             (float((zx - ((np.array(v) - mu) / sd).mean(axis=0)) @ inv @ (zx - ((np.array(v) - mu) / sd).mean(axis=0))), g)
             for g, v in rest.items()
@@ -297,13 +410,14 @@ def evaluate_loo(groups: dict[str, list], families: dict[str, list] | None = Non
         correct3 += true_g in order[:3]
     n = len(items)
     n_groups = len(groups)
-    fam = [f for g in groups for f in (families or {}).get(g, [None] * len(groups[g]))]
     return {
         "n_stones": n,
         "n_groups": n_groups,
         "top1_accuracy": correct1 / n,
         "top3_accuracy": correct3 / n,
         "chance_top1": 1 / n_groups,
-        "material_top1": material_baseline([g for g, _ in items], fam) if families else None,
-        "method": "Lämna-en-ute, närmaste centroid (Mahalanobis, poolad krympt kovarians)",
+        "material_top1": material_baseline([g for g, _, _ in items], fam_list) if families else None,
+        "residualized_material": bool(residualize_material),
+        "method": ("Lämna-en-ute, närmaste centroid (Mahalanobis, poolad krympt kovarians"
+                   + (", bergartsresidualiserad)" if residualize_material else ")")),
     }

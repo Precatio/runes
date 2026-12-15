@@ -49,13 +49,17 @@ def _perm(a: np.ndarray, b: np.ndarray, n_perm: int, seed: int = 0) -> float | N
     if a.size < 2 or b.size < 2:
         return None
     rng = np.random.default_rng(seed)
+    na, nb = a.size, b.size
     obs = abs(a.mean() - b.mean())
     pooled = np.concatenate([a, b])
+    scale = 1.0 / na + 1.0 / nb
+    shift = float(pooled.sum()) / nb
     hits = 0
-    for _ in range(n_perm):
-        rng.shuffle(pooled)
-        if abs(pooled[:a.size].mean() - pooled[a.size:].mean()) >= obs - 1e-12:
-            hits += 1
+    batch = 500
+    for start in range(0, n_perm, batch):
+        m = min(batch, n_perm - start)
+        perm = rng.permuted(np.broadcast_to(pooled, (m, pooled.size)), axis=1)
+        hits += int(np.sum(np.abs(perm[:, :na].sum(axis=1) * scale - shift) >= obs - 1e-12))
     return (hits + 1) / (n_perm + 1)
 
 
@@ -85,11 +89,18 @@ def groove_comparison(slices_a: list[dict], slices_b: list[dict], n_perm: int = 
         sd = X.std(axis=0, ddof=1)
         sd[sd == 0] = 1
         Z = (X - X.mean(axis=0)) / sd
-        na = len(A)
-        stat = lambda z: float(np.linalg.norm(z[:na].mean(axis=0) - z[na:].mean(axis=0)))  # noqa: E731
-        obs = stat(Z)
+        na, nb = len(A), len(B)
+        N = len(Z)
+        scale = 1.0 / na + 1.0 / nb
+        obs = float(np.linalg.norm(Z[:na].mean(axis=0) - Z[na:].mean(axis=0)))
         rng = np.random.default_rng(0)
-        hits = sum(stat(Z[rng.permutation(len(Z))]) >= obs - 1e-12 for _ in range(n_perm))
+        base = np.arange(N)
+        hits = 0
+        batch = 500
+        for start in range(0, n_perm, batch):
+            m = min(batch, n_perm - start)
+            idx = rng.permuted(np.broadcast_to(base, (m, N)), axis=1)[:, :na]
+            hits += int(np.sum(np.linalg.norm(Z[idx].sum(axis=1), axis=1) * scale >= obs - 1e-12))
         overall = {"p_value": (hits + 1) / (n_perm + 1), "distance": obs, "metrics_used": STABLE}
     means_a = {m: (float(_vals(ua, m).mean()) if _vals(ua, m).size else None) for m in METRICS}
     means_b = {m: (float(_vals(ub, m).mean()) if _vals(ub, m).size else None) for m in METRICS}

@@ -1,7 +1,7 @@
 ## Vitki-protokollet
 
 **Protokoll för automatisk mätning av huggspår i 3D-skanningar av runstenar.**
-Version: `vitki-groove-1-utkast` · mätmetod `groove-7` · status: **utkast** – låses (`vitki-groove-1`) när delarna i
+Version: `vitki-groove-1-utkast` · mätmetod `groove-8` · status: **utkast** – låses (`vitki-groove-1`) när delarna i
 P7 är prövade eller redovisade som brister, inte automatiskt vid en release. Vitki 3.1.0 släpps med protokollet som
 utkast (beslut 2026-11-05): releasen fryser koden och parametrarna, men mätmetoden ändrades sex gånger mellan början av
 oktober och 3 november 2026 (groove-1 till groove-7), och tre valideringar återstår. Maskinläsbar form: `src/protocol.py`. Metoderna beskrivs i detalj i METHODS.md.
@@ -26,7 +26,7 @@ dokumentation av kulturarv: metoden ska vara öppen, varje steg dokumenterat (pa
 
 | Parameter | Värde | Varför |
 |---|---|---|
-| Mätmetod | `groove-7` | Resultat är bara jämförbara inom samma metodversion |
+| Mätmetod | `groove-8` | Resultat är bara jämförbara inom samma metodversion |
 | Rutnät (`resolution_mm`) | 0,6 mm, fast | Samma rutnät oavsett skanningens täthet (METHODS.md 2, 2e) |
 | Känslighet (`sensitivity`) | 3 (tröskel = max(0,3 mm, 3 × brus)) | Känslighet 2,5 ändrar stenens vinkel med 2,8° i median |
 | Snittavstånd (`spacing_mm`) | 3 mm | |
@@ -94,7 +94,7 @@ råprofilerna eller skanningen.
 
 ### P9. Att hänvisa till protokollet
 
-> Huggspåren mättes enligt Vitki-protokollet för automatisk huggspårsmätning (vitki-groove-1, mätmetod groove-7;
+> Huggspåren mättes enligt Vitki-protokollet för automatisk huggspårsmätning (vitki-groove-1, mätmetod groove-8;
 > Vitki version X.Y.Z, DOI …).
 
 Så länge protokollet är ett utkast anges `vitki-groove-1-utkast` och att protokollet inte är låst.

@@ -20,7 +20,7 @@ from scipy.spatial import cKDTree
 from skimage.morphology import remove_small_objects, skeletonize
 
 from src.slice_analysis import calculate_v_angle, extract_2d_profile_from_mesh, raw_profile
-from src.stats import METRICS
+from src.stats import EXTENDED_METRICS, METRICS, hand_profile
 
 ANGLE_COLOR_RANGE = (30.0, 130.0)
 
@@ -52,19 +52,23 @@ def basis(normal, up=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 class Heightfield:
     """Höjdfält över den ristade ytan. Rader = v-axeln, kolumner = u-axeln, värde = höjd längs n."""
 
-    def __init__(self, points: np.ndarray, normal, resolution: float, up=None):
-        self.u, self.v, self.n = basis(normal, up)
-        a, b, h = points @ self.u, points @ self.v, points @ self.n
+    def __init__(self, points: np.ndarray, normal, resolution: float, up=None, _projected=None,
+                 mesh_spacing: float = float("nan")):
+        if _projected is not None:
+            self.u, self.v, self.n, a, b, h = _projected
+        else:
+            self.u, self.v, self.n = basis(normal, up)
+            a, b, h = points @ self.u, points @ self.v, points @ self.n
         self.res = float(resolution)
+        self.mesh_spacing = float(mesh_spacing)
         self.a0, self.b0 = float(a.min()), float(b.min())
         nx = int((a.max() - self.a0) / self.res) + 1
         ny = int((b.max() - self.b0) / self.res) + 1
         ix = ((a - self.a0) / self.res).astype(np.int64)
         iy = ((b - self.b0) / self.res).astype(np.int64)
         H = np.full((ny, nx), -np.inf)
-        # Sorted assignment: the highest point per cell wins (the surface facing the normal)
-        order = np.argsort(h)
-        H[iy[order], ix[order]] = h[order]
+        # O(N) maximum per cell: the highest point facing the normal wins
+        np.maximum.at(H, (iy, ix), h)
         self.valid = np.isfinite(H)
         self.region = ndimage.binary_fill_holes(ndimage.binary_closing(self.valid, iterations=2))
         idx = ndimage.distance_transform_edt(~self.valid, return_distances=False, return_indices=True)
@@ -73,13 +77,14 @@ class Heightfield:
     @classmethod
     def from_mesh(cls, mesh, normal, max_cells: int = 6_000_000, resolution: float | None = None, up=None):
         pts = np.vstack([mesh.vertices, mesh.triangles_center])
-        u, v, _ = basis(normal, up)
-        a, b = pts @ u, pts @ v
+        u, v, n = basis(normal, up)
+        a, b, h = pts @ u, pts @ v, pts @ n
         edges = mesh.edges_unique_length
         edge = float(np.median(edges)) if len(edges) else 1.0
+        mesh_spacing = float(np.median(edges)) if len(edges) else float("nan")
         area = float((a.max() - a.min()) * (b.max() - b.min()))
         res = resolution or max(edge, math.sqrt(area / max_cells))
-        return cls(pts, normal, res, up)
+        return cls(pts, normal, res, up, _projected=(u, v, n, a, b, h), mesh_spacing=mesh_spacing)
 
     def to_world(self, iy: float, ix: float, h: float) -> np.ndarray:
         a = self.a0 + ix * self.res
@@ -149,17 +154,18 @@ def trace_direction(hf: Heightfield, cy: float, cx: float, along: tuple[float, f
     cr_y, cr_x = -ax, ay
     res = hf.res
     s = np.arange(-1.5 * half_width_mm, 1.5 * half_width_mm + 1e-9, res / 2)
-    pts = []
-    for o in np.arange(-length_mm, length_mm + 1e-9, max(res, length_mm / 6)):
-        ys = cy + (o * ay + s * cr_y) / res
-        xs = cx + (o * ax + s * cr_x) / res
-        prof = ndimage.gaussian_filter1d(hf.sample(ys, xs), 2)
-        k = int(np.argmin(prof))
-        if 0 < k < len(s) - 1:  # a real minimum inside the window
-            pts.append((ys[k], xs[k]))
-    if len(pts) < 4:
+    o = np.arange(-length_mm, length_mm + 1e-9, max(res, length_mm / 6))
+    if len(s) < 3 or len(o) < 4:
         return along, (cy, cx)
-    P = np.array(pts)
+    ys = cy + (o[:, None] * ay + s[None, :] * cr_y) / res
+    xs = cx + (o[:, None] * ax + s[None, :] * cr_x) / res
+    profs = ndimage.gaussian_filter1d(hf.sample(ys, xs), 2, axis=1)
+    ks = np.argmin(profs, axis=1)
+    keep = (ks > 0) & (ks < len(s) - 1)  # a real minimum inside the window
+    if int(keep.sum()) < 4:
+        return along, (cy, cx)
+    rows = np.nonzero(keep)[0]
+    P = np.column_stack([ys[rows, ks[rows]], xs[rows, ks[rows]]])
     c = P - P.mean(axis=0)
     _, vecs = np.linalg.eigh(c.T @ c)
     dy, dx = vecs[:, -1]
@@ -167,7 +173,7 @@ def trace_direction(hf: Heightfield, cy: float, cx: float, along: tuple[float, f
         dy, dx = -dy, -dx
     # Bottom point on the fitted line closest to the original centre
     t = (cy - P[:, 0].mean()) * dy + (cx - P[:, 1].mean()) * dx
-    return (dy, dx), (P[:, 0].mean() + t * dy, P[:, 1].mean() + t * dx)
+    return (float(dy), float(dx)), (float(P[:, 0].mean() + t * dy), float(P[:, 1].mean() + t * dx))
 
 
 def _neighbour_count(skel: np.ndarray) -> np.ndarray:
@@ -678,8 +684,7 @@ def analyze_grooves(mesh, normal, spacing_mm: float = 3.0, sensitivity: float = 
     if measure not in ("runes", "ornament", "all"):
         raise ValueError("measure ska vara runes, ornament eller all")
     hf = Heightfield.from_mesh(mesh, normal, max_cells=max_cells, resolution=resolution_mm, up=up)
-    edges = mesh.edges_unique_length
-    mesh_spacing = float(np.median(edges)) if len(edges) else float("nan")
+    mesh_spacing = hf.mesh_spacing
     face_tree = face_tree or cKDTree(mesh.triangles_center)
     res = hf.res
     reference = REFERENCE  # the module default (a comparison sets it; not a parameter, so the locked rules stay)
@@ -789,6 +794,42 @@ def analyze_grooves(mesh, normal, spacing_mm: float = 3.0, sensitivity: float = 
         sid = strokes["branch_stroke"][b]
         return sid, strokes["strokes"][sid]
 
+    # Sprickdetektering inne i runslingorna (groove-8): bara oregelbundna (ej raka) spår med ojämn bredd
+    # eller krokig/sicksackande mittlinje (minst 15 mm långa så korta raka bistavar/stavlösa inte drabbas)
+    # samt genomgående sprickor/linjer som skär in i slingan utifrån.
+    crack_strokes = {
+        sid for sid, st in strokes["strokes"].items()
+        if st["kind"] == "irregular" and (
+            st["width_cv"] > 0.55
+            or (st["length_mm"] >= 15.0 and (st["turn_deg"] > 25.0 or (st["turn_deg"] > 8.0 and st["zigzag"] > 0.4)))
+        )
+    }
+    crosses_band_strokes: set[int] = set()
+    if use_band and measure == "runes":
+        from src import rune_bands as _rb
+        out_mm = band["outside_mm"]
+        b_mask = band["mask"]
+        b_objs = ndimage.find_objects(branch_labels)
+        for sid, st in strokes["strokes"].items():
+            if st["length_mm"] <= 25.0:
+                continue
+            ys_l, xs_l = [], []
+            for b in st["branches"]:
+                sl = b_objs[b - 1] if 1 <= b <= len(b_objs) else None
+                if sl is None:
+                    continue
+                yy, xx = np.nonzero(branch_labels[sl] == b)
+                ys_l.append(yy + sl[0].start)
+                xs_l.append(xx + sl[1].start)
+            if not ys_l:
+                continue
+            yy = np.concatenate(ys_l)
+            xx = np.concatenate(xs_l)
+            outside_far = float((out_mm[yy, xx] > _rb.EDGE_MM).mean())
+            inside_share = float(b_mask[yy, xx].mean())
+            if outside_far > 0.35 and inside_share > 0.05:
+                crosses_band_strokes.add(sid)
+
     slices: list[dict] = []
     reasons: dict[str, int] = {}
 
@@ -807,18 +848,26 @@ def analyze_grooves(mesh, normal, spacing_mm: float = 3.0, sensitivity: float = 
             reject(rec, rune_bands.BEHIND_REASON)
             slices.append(rec)
             continue
+        local = None
+        t_y = t_x = 0.0
         if use_band:
             # The groove's direction from the centre line around the point, against the band's direction there
-            near = skel_coords[tree.query_ball_point([iy, ix], max(3.0, 2.0 * hw) / res)].astype(float) if tree is not None else []
-            if len(near) >= 3:
-                cc = near - near.mean(axis=0)
-                ty0, tx0 = np.linalg.eigh(cc.T @ cc)[1][:, -1]
-            else:
-                ty0, tx0 = 0.0, 0.0
-            kind = rune_bands.classify(band, int(iy), int(ix), float(ty0), float(tx0)) if len(near) >= 3 else "utanför"
+            local = skel_coords[tree.query_ball_point([iy, ix], max(3.0, 2.0 * hw) / res)].astype(float) if tree is not None else np.empty((0, 2))
+            if len(local) >= 3:
+                cc = local - local.mean(axis=0)
+                t_y, t_x = np.linalg.eigh(cc.T @ cc)[1][:, -1]
+            kind = rune_bands.classify(band, int(iy), int(ix), float(t_y), float(t_x)) if len(local) >= 3 else "utanför"
             rec["band"] = kind
-            rec["feature"] = {"runa": "rune", "slingkant": "band", "gräns": "border"}.get(
-                kind, "ornament" if old in ("ornament", "rune") else old)
+            if kind == "runa":
+                if sid is not None and sid in crack_strokes:
+                    rec["feature"] = "crack"
+                elif sid is not None and sid in crosses_band_strokes:
+                    rec["feature"] = "cross_crack"
+                else:
+                    rec["feature"] = "rune"
+            else:
+                rec["feature"] = {"slingkant": "band", "gräns": "border"}.get(
+                    kind, "ornament" if old in ("ornament", "rune") else old)
         if grouping is not None:
             b_here = branch_at(iy, ix) if rec["feature"] == "rune" else 0
             g_id = grouping["branch_rune"].get(b_here) if rec["feature"] == "rune" else None
@@ -831,7 +880,16 @@ def analyze_grooves(mesh, normal, spacing_mm: float = 3.0, sensitivity: float = 
             rec["rune_id"] = int(stroke["rune"])
             rec["stroke_id"] = int(sid)
         if measure == "runes" and rec["feature"] != "rune":
-            reject(rec, (BAND_REASONS.get(rec["feature"]) or BAND_REASONS["outside"]) if use_band else STROKE_REASONS[rec["feature"]])
+            if rec["feature"] == "crack":
+                reject(rec, "naturlig spricka (ojämn bredd eller sicksack)")
+            elif rec["feature"] == "cross_crack":
+                reject(rec, "spricka/linje som skär genom slingkanten")
+            else:
+                reject(rec, (BAND_REASONS.get(rec["feature"]) or BAND_REASONS["outside"]) if use_band else STROKE_REASONS[rec["feature"]])
+            slices.append(rec)
+            continue
+        if grouping is not None and measure == "runes" and rec.get("rune_id") is None:
+            reject(rec, "inte runstreck längs slingan")
             slices.append(rec)
             continue
         if measure == "ornament" and rec["feature"] != "ornament":
@@ -842,44 +900,64 @@ def analyze_grooves(mesh, normal, spacing_mm: float = 3.0, sensitivity: float = 
             reject(rec, "för smalt för upplösningen")
             slices.append(rec)
             continue
-        idx = tree.query_ball_point([iy, ix], max(3.0, 2.0 * hw) / res)
-        local = skel_coords[idx].astype(float)
+        if local is None:
+            idx = tree.query_ball_point([iy, ix], max(3.0, 2.0 * hw) / res)
+            local = skel_coords[idx].astype(float)
+            if len(local) >= 3:
+                c = local - local.mean(axis=0)
+                t_y, t_x = np.linalg.eigh(c.T @ c)[1][:, -1]
         if len(local) < 3:
             reject(rec, "för kort mittlinje")
             slices.append(rec)
             continue
-        c = local - local.mean(axis=0)
-        _, vecs = np.linalg.eigh(c.T @ c)
-        t_y, t_x = vecs[:, -1]  # tangent in (row, col), from the centre line
         (t_y, t_x), (by, bx) = trace_direction(hf, float(iy), float(ix), (t_y, t_x), max(hw, 2.0),
                                                max(3.0, 1.5 * hw))
         W = max(4.0, 3.0 * hw)
         h_bottom = float(hf.sample(np.array([by]), np.array([bx]))[0])
         point = hf.to_world(by, bx, h_bottom)
-        tangent = _unit(t_x * hf.u + t_y * hf.v)
+        # Lokal ytnormal ur referensytans gradient (groove-8), som i auto_slice:
+        # förhindrar systematiska djup- och asymmetrifel på välvda/lutande stenytor
+        y0 = min(max(int(round(by)), 0), gy.shape[0] - 1)
+        x0 = min(max(int(round(bx)), 0), gx.shape[1] - 1)
+        local_n = _unit(hf.n - float(gx[y0, x0]) * hf.u - float(gy[y0, x0]) * hf.v)
+        t_raw = t_x * hf.u + t_y * hf.v
+        t_proj = t_raw - float(np.dot(t_raw, local_n)) * local_n
+        tangent = _unit(t_proj if np.linalg.norm(t_proj) > 1e-6 else t_raw)
         try:
-            s, z = extract_2d_profile_from_mesh(mesh, point, tangent, hf.n, window_mm=W, face_tree=face_tree)
+            s, z = extract_2d_profile_from_mesh(mesh, point, tangent, local_n, window_mm=W, face_tree=face_tree)
             m = calculate_v_angle(s, z, harmonize_mm=harmonize_mm)
         except Exception:
             reject(rec, "anpassningen misslyckades")
             slices.append(rec)
             continue
         rec.update({key: float(m[key]) for key in METRICS})
+        for key in (*EXTENDED_METRICS, "rim_step_ratio", "surface_tilt_deg"):
+            v = m.get(key)
+            if v is not None and np.isfinite(v):
+                rec[key] = float(v)
         rec["fit_r2"] = float(m["fit_r2"])
         apex_x = float(m["x"][m["apex_idx"]])
         rec["point"] = [float(v) for v in point]
         rec["direction"] = [float(v) for v in tangent]
-        rec["up"] = [float(v) for v in hf.n]
+        rec["up"] = [float(v) for v in local_n]
         if not all(np.isfinite(m[key]) for key in (*METRICS, "fit_r2")):
-            for key in (*METRICS, "fit_r2"):
+            for key in (*METRICS, *EXTENDED_METRICS, "fit_r2"):
                 rec.pop(key, None)
             reject(rec, "för få punkter i snittet")
+        elif not m.get("valid_walls", True):
+            reject(rec, "ena väggen lutar fel (spricka/avsats)")
         elif not (15 < m["apex_vinkel_deg"] < 170):
             reject(rec, "orimlig vinkel")
         elif m["fit_r2"] < min_fit_r2:
             reject(rec, "dålig väggpassning")
         elif m["spårdjup_mm"] < threshold:
             reject(rec, "för grunt")
+        elif m["spårdjup_mm"] > 15.0:
+            reject(rec, "orimligt spårdjup")
+        elif m["spårbredd_mm"] > max(20.0, 2.5 * max_halfwidth_mm):
+            reject(rec, "orimlig spårbredd")
+        elif m.get("rim_step_ratio", 0.0) > 0.75:
+            reject(rec, "ojämn ytnivå över spåret (avflagning/spricka)")
         elif m["left_shoulder"] == 0 or m["right_shoulder"] >= len(m["x"]) - 1:
             reject(rec, "spårkant hittades inte")
         elif abs(apex_x) > max(1.5, 1.5 * hw):
@@ -990,6 +1068,7 @@ def analyze_grooves(mesh, normal, spacing_mm: float = 3.0, sensitivity: float = 
                          for st in strokes["strokes"].values()],
         "runes": rune_list,
         "rune_proposal": rune_proposal,
+        "hand_profile": hand_profile(accepted) if accepted else None,
         "parameters": {
             "normal": [float(v) for v in hf.n],
             "up": [float(v) for v in hf.v],

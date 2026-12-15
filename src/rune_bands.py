@@ -121,6 +121,32 @@ def _drawn_on_depth_grid(b: dict, shape, labels: bool = False) -> np.ndarray:
     return a.astype(np.int32) if labels else a > 127
 
 
+_DEPTH_INDEX_CACHE: dict[str, tuple[tuple[int, float], dict[str, tuple[str, str, dict]]]] = {}
+
+
+def _depth_index() -> dict[str, tuple[str, str, dict]]:
+    """Cached sha256 -> (series, stem, meta) index for DEPTH_DIR, invalidated when files or mtimes change."""
+    if not os.path.isdir(DEPTH_DIR):
+        return {}
+    paths = sorted(glob.glob(os.path.join(DEPTH_DIR, "*", "*.json")))
+    sig = (len(paths), max((os.path.getmtime(p) for p in paths), default=0.0))
+    cached = _DEPTH_INDEX_CACHE.get(DEPTH_DIR)
+    if cached is not None and cached[0] == sig:
+        return cached[1]
+    index: dict[str, tuple[str, str, dict]] = {}
+    for mp in paths:
+        try:
+            with open(mp, encoding="utf-8") as fh:
+                meta = json.load(fh)
+        except (OSError, json.JSONDecodeError):
+            continue
+        sha = meta.get("sha256")
+        if sha:
+            index[sha] = (mp.split(os.sep)[-2], os.path.basename(mp)[:-5], meta)
+    _DEPTH_INDEX_CACHE[DEPTH_DIR] = (sig, index)
+    return index
+
+
 def drawn(sha256: str | None, hf) -> np.ndarray | None:
     """Viktor's checked bands for this exact file, as a mask on the analysis grid (see drawn_labels)."""
     lab = drawn_labels(sha256, hf)
@@ -132,50 +158,43 @@ def drawn_labels(sha256: str | None, hf) -> np.ndarray | None:
     cell is taken to its point on the stone's surface (hf.to_world with the cell's height) and looked up in the depth
     image's grid (the same centred mesh, scripts/depth_dataset.py). None when there are no checked bands, or the
     analysis looks at the stone more than MAX_TILT_DEG away from the depth image's normal."""
-    if not sha256 or not os.path.isdir(DEPTH_DIR):
+    entry = depth_image_entry(sha256)
+    if entry is None:
         return None
-    for mp in glob.glob(os.path.join(DEPTH_DIR, "*", "*.json")):
-        meta = json.load(open(mp, encoding="utf-8"))
-        if meta.get("sha256") != sha256:
-            continue
-        series, stem = mp.split(os.sep)[-2], os.path.basename(mp)[:-5]
-        bp = os.path.join(BAND_DIR, series, stem + ".json")
-        if not os.path.exists(bp) or "a0" not in meta:
-            return None
-        b = json.load(open(bp, encoding="utf-8"))
-        if b.get("status") != "granskad" or not b.get("bands"):
-            return None
-        from src.auto_grooves import basis
-        u0, v0, n0 = basis(meta["normal"], meta.get("up"))
-        # the side matters: from behind the angle is over 90° (before 2026-11-19 abs() let the back side through)
-        if float(np.degrees(np.arccos(np.clip(n0 @ hf.n, -1, 1)))) > MAX_TILT_DEG:
-            return None
-        shape0, res0 = meta["shape"], float(meta["res_mm"])
-        mask0 = _drawn_on_depth_grid(b, shape0, labels=True)
-        ny, nx = hf.H.shape
-        a = (hf.a0 + np.arange(nx) * hf.res)[None, :]
-        bb = (hf.b0 + np.arange(ny) * hf.res)[:, None]
-        h = np.where(np.isfinite(hf.H), hf.H, np.nanmedian(hf.H))
-        # the surface point a·u + b·v + h·n, projected on the depth image's axes
-        jx = np.rint((a * (hf.u @ u0) + bb * (hf.v @ u0) + h * (hf.n @ u0) - meta["a0"]) / res0).astype(np.int64)
-        jy = np.rint((a * (hf.u @ v0) + bb * (hf.v @ v0) + h * (hf.n @ v0) - meta["b0"]) / res0).astype(np.int64)
-        ok = (jx >= 0) & (jx < shape0[1]) & (jy >= 0) & (jy < shape0[0])
-        out = np.zeros((ny, nx), np.int32)
-        out[ok] = mask0[jy[ok], jx[ok]]
-        return np.where(hf.region, out, 0)
-    return None
+    series, stem, meta = entry
+    bp = os.path.join(BAND_DIR, series, stem + ".json")
+    if not os.path.exists(bp) or "a0" not in meta:
+        return None
+    with open(bp, encoding="utf-8") as fh:
+        b = json.load(fh)
+    if b.get("status") != "granskad" or not b.get("bands"):
+        return None
+    from src.auto_grooves import basis
+    u0, v0, n0 = basis(meta["normal"], meta.get("up"))
+    # the side matters: from behind the angle is over 90° (before 2026-11-19 abs() let the back side through)
+    if float(np.degrees(np.arccos(np.clip(n0 @ hf.n, -1, 1)))) > MAX_TILT_DEG:
+        return None
+    shape0, res0 = meta["shape"], float(meta["res_mm"])
+    mask0 = _drawn_on_depth_grid(b, shape0, labels=True)
+    ny, nx = hf.H.shape
+    a = (hf.a0 + np.arange(nx) * hf.res)[None, :]
+    bb = (hf.b0 + np.arange(ny) * hf.res)[:, None]
+    h = np.where(np.isfinite(hf.H), hf.H, np.nanmedian(hf.H))
+    # the surface point a·u + b·v + h·n, projected on the depth image's axes
+    jx = np.rint((a * (hf.u @ u0) + bb * (hf.v @ u0) + h * (hf.n @ u0) - meta["a0"]) / res0).astype(np.int64)
+    jy = np.rint((a * (hf.u @ v0) + bb * (hf.v @ v0) + h * (hf.n @ v0) - meta["b0"]) / res0).astype(np.int64)
+    ok = (jx >= 0) & (jx < shape0[1]) & (jy >= 0) & (jy < shape0[0])
+    out = np.zeros((ny, nx), np.int32)
+    out[ok] = mask0[jy[ok], jx[ok]]
+    return np.where(hf.region, out, 0)
 
 
 def depth_image_entry(sha256: str | None) -> tuple[str, str, dict] | None:
     """Series, stem and metadata of the depth image for this exact file (an open scan, or an upload made drawable), or
     None. Its normal and up are the view the bands are drawn in."""
-    if not sha256 or not os.path.isdir(DEPTH_DIR):
+    if not sha256:
         return None
-    for mp in glob.glob(os.path.join(DEPTH_DIR, "*", "*.json")):
-        meta = json.load(open(mp, encoding="utf-8"))
-        if meta.get("sha256") == sha256:
-            return mp.split(os.sep)[-2], os.path.basename(mp)[:-5], meta
-    return None
+    return _depth_index().get(sha256)
 
 
 def depth_image_meta(sha256: str | None) -> dict | None:
@@ -189,7 +208,8 @@ def band_state(series: str, stem: str) -> dict:
     bp = os.path.join(BAND_DIR, series, stem + ".json")
     if not os.path.exists(bp):
         return {"status": None, "bands": 0, "mtime": None}
-    b = json.load(open(bp, encoding="utf-8"))
+    with open(bp, encoding="utf-8") as fh:
+        b = json.load(fh)
     return {"status": b.get("status"), "bands": len(b.get("bands") or []), "mtime": os.path.getmtime(bp)}
 
 
@@ -198,30 +218,27 @@ def drawn_problem(sha256: str | None, hf) -> str | None:
     drawn_labels carries them over): the depth image lacks its grid origin (a0, b0; scripts/depth_dataset.py --origin
     fills it in), or the analysis looks at the stone too far from the depth image's normal. Without this the analysis
     would fall back on the band model without saying so (found 2026-11-08: 29 of the 95 checked files)."""
-    if not sha256 or not os.path.isdir(DEPTH_DIR):
+    entry = depth_image_entry(sha256)
+    if entry is None:
         return None
-    for mp in glob.glob(os.path.join(DEPTH_DIR, "*", "*.json")):
-        meta = json.load(open(mp, encoding="utf-8"))
-        if meta.get("sha256") != sha256:
-            continue
-        series, stem = mp.split(os.sep)[-2], os.path.basename(mp)[:-5]
-        bp = os.path.join(BAND_DIR, series, stem + ".json")
-        if not os.path.exists(bp):
-            return None
-        b = json.load(open(bp, encoding="utf-8"))
-        if b.get("status") != "granskad" or not b.get("bands"):
-            return None
-        if "a0" not in meta:
-            return "de ritade slingorna kunde inte föras över: djupbildens origo saknas"
-        from src.auto_grooves import basis
-        _, _, n0 = basis(meta["normal"], meta.get("up"))
-        if float(n0 @ hf.n) < 0:
-            return BEHIND_NOTE
-        tilt = float(np.degrees(np.arccos(np.clip(n0 @ hf.n, -1, 1))))
-        if tilt > MAX_TILT_DEG:
-            return (f"de ritade slingorna gäller en vy {tilt:.0f}° från den här (högst {MAX_TILT_DEG:.0f}°); "
-                    "vrid stenen så att den ristade sidan vetter rakt mot dig")
+    series, stem, meta = entry
+    bp = os.path.join(BAND_DIR, series, stem + ".json")
+    if not os.path.exists(bp):
         return None
+    with open(bp, encoding="utf-8") as fh:
+        b = json.load(fh)
+    if b.get("status") != "granskad" or not b.get("bands"):
+        return None
+    if "a0" not in meta:
+        return "de ritade slingorna kunde inte föras över: djupbildens origo saknas"
+    from src.auto_grooves import basis
+    _, _, n0 = basis(meta["normal"], meta.get("up"))
+    if float(n0 @ hf.n) < 0:
+        return BEHIND_NOTE
+    tilt = float(np.degrees(np.arccos(np.clip(n0 @ hf.n, -1, 1))))
+    if tilt > MAX_TILT_DEG:
+        return (f"de ritade slingorna gäller en vy {tilt:.0f}° från den här (högst {MAX_TILT_DEG:.0f}°); "
+                "vrid stenen så att den ristade sidan vetter rakt mot dig")
     return None
 
 
@@ -230,8 +247,6 @@ def seen_from_behind(sha256: str | None, hf) -> bool:
     the analysis looks at it from the other side: more than 90° from the depth image's normal. The analysis then
     measures nothing and says why (BEHIND_NOTE), instead of carrying the bands over to the back or falling back on the
     band model there."""
-    if not sha256 or not os.path.isdir(DEPTH_DIR):
-        return False
     e = depth_image_entry(sha256)
     if e is None:
         return False
@@ -239,7 +254,8 @@ def seen_from_behind(sha256: str | None, hf) -> bool:
     bp = os.path.join(BAND_DIR, series, stem + ".json")
     if not os.path.exists(bp) or not meta.get("normal"):
         return False
-    b = json.load(open(bp, encoding="utf-8"))
+    with open(bp, encoding="utf-8") as fh:
+        b = json.load(fh)
     if b.get("status") != "granskad" or not b.get("bands"):
         return False
     from src.auto_grooves import basis
@@ -249,13 +265,23 @@ def seen_from_behind(sha256: str | None, hf) -> bool:
 
 def band_field(mask: np.ndarray, res: float) -> dict:
     """The band's direction at every cell (a structure tensor of the smoothed mask: the band runs across its
-    strongest change), the distance outside the band in mm, and the mask itself."""
+    strongest change), the distance outside the band in mm, and the mask itself. In the flat interior of wide bands
+    where the smoothed gradient vanishes, direction is propagated from the nearest high-coherence border cell."""
     s = max(1.0, SMOOTH_MM / res)
     m = ndimage.gaussian_filter(mask.astype(np.float32), s / 2)
     gy, gx = np.gradient(m)
     jyy, jxx, jxy = (ndimage.gaussian_filter(v, s) for v in (gy * gy, gx * gx, gx * gy))
+    coh = np.hypot(jxx - jyy, 2 * jxy)
     angle = 0.5 * np.arctan2(2 * jxy, jxx - jyy)  # direction of strongest change (across the band)
     ty, tx = np.cos(angle), -np.sin(angle)          # along the band: perpendicular to it (row, col)
+    max_coh = float(coh.max()) if coh.size else 0.0
+    if max_coh > 0:
+        strong = coh >= 0.05 * max_coh
+        weak = mask & ~strong
+        if weak.any() and strong.any():
+            _, (iy, ix) = ndimage.distance_transform_edt(~strong, return_indices=True)
+            ty = np.where(weak, ty[iy, ix], ty)
+            tx = np.where(weak, tx[iy, ix], tx)
     outside = ndimage.distance_transform_edt(~mask) * res
     return {"mask": mask, "ty": ty.astype(np.float32), "tx": tx.astype(np.float32), "outside_mm": outside}
 
