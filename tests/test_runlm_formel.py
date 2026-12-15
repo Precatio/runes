@@ -97,3 +97,28 @@ def test_no_text_from_a_test_stone():
     g = F.sim_groups([r["signum"] for r in TRAIN], 3, 4, seed=1)
     flat = [s for x in g for s in x]
     assert len(flat) == len(set(flat)) == 12 and set(flat) <= {r["signum"] for r in TRAIN}
+
+
+def test_v2_name_class_and_extended_agreement():
+    extra = (TRAIN +
+             [_rec(f"A {i}", '"Þorir let ræisa stæin þannsi æftiR "Gunnar, faður sinn.') for i in range(6)] +
+             [_rec(f"B {i}", '"Þorir ok "Asa þæiR ræistu stæin æftiR "Gunnar ok "Kætil, syni sina.') for i in range(6)] +
+             [_rec(f"C {i}", '"Þorir ræisti stæin æftiR "Astrid, dottur sina.') for i in range(6)])
+    c = F.Counts(extra)
+    # proper names are excluded from formula_v2 anchors
+    assert key("þorir") not in c.formula_v2 and key("gunnar") not in c.formula_v2
+    # two candidate names get identical pos_v2 and skip scores (no rare-name penalty)
+    ctx_nm = [["þorir", 0.99], ["ræisti", 0.99], ["stæin", 0.99], ["æftiR", 0.99], ["gunnar", 0.5], ["faður", 0.99]]
+    X_nm = c.features_v2([["gunnar", 0.5, True, "kunar"], ["§sigræif", 0.5, False, "sikraif"]], ctx_nm, 4, area="Svealand")
+    assert math.isclose(X_nm[0][1], X_nm[1][1]) and math.isclose(X_nm[0][5], X_nm[1][5]) and X_nm[0][6] == 0.0 and X_nm[1][6] == 0.0
+    # pronoun cue þæiR gives plural agreement
+    assert F.evidence2([(key("þorir"), True), (key("þæiR"), False)]) == "pl_cue"
+    assert c.agree2(key("ræistu"), "pl_cue") > 0 > c.agree2(key("ræisti"), "pl_cue")
+    # mood agreement: after let, infinitive beats finite; before ræisa, aux beats finite
+    assert c.agree_mood(key("ræisa"), (True, False)) > c.agree_mood(key("ræisti"), (True, False))
+    assert c.agree_mood(key("let"), (False, True)) > c.agree_mood(key("ræisti"), (False, True))
+    # kinship agreement: after 2+ok + before sina, plural syni beats masc sg faður
+    assert c.agree_np(key("syni"), ("sina", True)) > c.agree_np(key("faður"), ("sina", True))
+    assert c.agree_np(key("faður"), ("sin", False)) > c.agree_np(key("dottur"), ("sin", False))
+    # v2 fit returns 7-length beta with β₀ = (1, 0, ...) when empty
+    assert np.allclose(F.fit([], "v2_full", 1.0), F.BETA0_V2)

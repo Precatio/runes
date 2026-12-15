@@ -130,7 +130,8 @@ def overview(signum: str, gap: int, n: int | None = None, kind: str = "gap", lim
             pass
     t0 = time.time()
     k = tm.fold_of(signum)
-    m = tm.bundle(k)["model"]
+    b = tm.bundle(k)
+    m = b["model"]
     # the text as the app fills it: every fillable gap lost, then the other gaps filled with the reading's choices
     work = list(groups)
     for g_, a_, e_ in fillable:
@@ -151,11 +152,22 @@ def overview(signum: str, gap: int, n: int | None = None, kind: str = "gap", lim
     site = (float(r["lat"]), float(r["lon"])) if r.get("lat") is not None and r.get("lon") is not None else None
     near = [(la, lo, nm, ck) for sg, la, lo, nm, ck in d["sites"] if sg != signum]
     wd, seg, orig, wr = {}, {}, {}, {}
+    formel_ctx = None
     with tm._compute:  # the model's caches are shared with the readings
         dr = rl.stone_divider_rate(m, work, breaks) if tm.OWN_D else None
         res = rl.restore(m, filled, (gi, a, a + width), signs=breaks, words=wd, segments=seg, allowed=allowed, hard=hard,
                          site=site, near_sites=near, div_rate=dr, origins=orig, word_runes=wr, **tm.FILL)
-    out = _summarize(signum, m, res, wd, orig, wr, d, n_lost=n if all_lost else n_rd, k=k)
+        if res and b.get("formel_counts") is not None and b.get("formel_beta") is not None:
+            filled_top = list(filled)
+            filled_top[gi] = filled_top[gi][:a] + res[0][0] + filled_top[gi][a + width:]
+            parts_o, sg_o = tm._parts(filled_top, breaks)
+            _, read_o, _, _, _, _ = rl.decode_epochs(m, parts_o, sg_o, path=rl.context(r)[:5], d=dr)
+            at = sum(len(x.replace("?", "")) for x in filled_top[:gi]) + len(filled_top[gi][:a].replace("?", ""))
+            hits = [wi for wi, (i, j, _, _) in enumerate(read_o) if i < at + width and at < j]
+            if len(hits) == 1:
+                formel_ctx = (b["formel_counts"], b["formel_beta"], b.get("formel_features", "v2_area"),
+                              [(w, p) for _, _, w, p in read_o], hits[0])
+    out = _summarize(signum, m, res, wd, orig, wr, d, n_lost=n if all_lost else n_rd, k=k, formel_ctx=formel_ctx)
     out.update(base)
     out.update({
         "available": True, "computed_at": datetime.now(timezone.utc).isoformat(), "seconds": round(time.time() - t0, 1),
@@ -177,13 +189,16 @@ def _cut(out: dict, limit: int) -> dict:
             "truncated": len(out["candidates"]) > limit or len(out["words"]) > limit}
 
 
-def _summarize(signum, m, res, wd, orig, wr, d, n_lost, k) -> dict:
+def _summarize(signum, m, res, wd, orig, wr, d, n_lost, k, formel_ctx=None) -> dict:
     """The candidates (fillings) and the words they give, with probabilities calibrated as in the app."""
     GL = d.get("GL")
     top, names = (GL[3], GL[4]) if GL else ((d["G"][1], d["G"][2]) if d.get("G") else (set(), set()))
     word_of = {f: (wd.get(f) or "<unk>") for f, _ in res}
     lk = {f: (m.lemma(w) if w != "<unk>" else ("<unk>", w)) for f, w in word_of.items()}
     wdist = rl._by_lemma(m, [(word_of[f], p) for f, p in res])  # as restore_all: the forms of a word together
+    if formel_ctx is not None:
+        fc, fb, feats, sent_words, wi = formel_ctx
+        wdist = tm._rerank_gap_words(fc, fb, feats, wdist, sent_words, wi, signum)
     rep = {}
     for f, _ in res:
         rep.setdefault(lk[f], word_of[f])

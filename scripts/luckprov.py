@@ -41,7 +41,7 @@ def status_of(tok):
     return "återställt" if tok and "[" in tok else "ej återställt" if (tok is None or tok == "...") else "oklart"
 
 
-def read_stone(r, items, own_d=False, name_scale=1.0, formel_inputs=False):
+def read_stone(r, items, own_d=False, name_scale=1.0, formel_inputs=False, model=None, fix_cands=False):
     """Fill the stone's gaps (items: [(groups, gap, carved word, Rundata token)]) with the app's model; one row per gap.
     own_d: the carver's own divider rate (rl.stone_divider_rate over all the stone's sections) instead of the corpus rate.
     name_scale: a factor on composed names (§) while the gaps are filled.
@@ -49,8 +49,7 @@ def read_stone(r, items, own_d=False, name_scale=1.0, formel_inputs=False):
     gap's whole word distribution (words_full), the lost runes of its span (n_lost_span), and the model's reading of the
     text with the app's fillings, as in scripts/runlm_restore_test.py (ctx: [(word, posterior)], gap_ix: the gap's
     word in it). Off by default; the other fields are the same either way."""
-    b = tm.bundle(tm.fold_of(r["signum"]))
-    m = b["model"]
+    m = model if model is not None else tm.bundle(tm.fold_of(r["signum"]))["model"]
     site = (float(r["lat"]), float(r["lon"])) if r.get("lat") is not None and r.get("lon") is not None else None
     rows = []
     by_groups = defaultdict(list)
@@ -75,7 +74,7 @@ def read_stone(r, items, own_d=False, name_scale=1.0, formel_inputs=False):
             continue
         pos, det = {}, {}
         combos, gaps, marg = rl.restore_all(m, work, only=spans, allowed=cons, hard=hard, positions=pos, site=site,
-                                            div_rate=dr, details=det, **{"name_scale": name_scale, **tm.FILL})
+                                            div_rate=dr, details=det, fix_cands=fix_cands, **{"name_scale": name_scale, **tm.FILL})
         if not combos:
             continue
         best = dict(zip(gaps, combos[0][0], strict=False))

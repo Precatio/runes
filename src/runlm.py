@@ -808,7 +808,8 @@ class Model:
                  aligned=False, contexts=False, alpha=20.0, kappa_e=5.0, lm_beta=0.0, spelling_recs=(), lam_name=0.0,
                  cv_chars=False, lam_doc=0.0, area_lm=False, area_beta=200.0, lam_class=0.0, n_classes=200,
                  tolerance=0.0, tol_max_rules=2, lit_tokens=None, lam_lit=0.0, lex_words=None, lam_lex=0.0, extra_names=(),
-                 lam_infl=0.0, infl_min=0.05, infl_mu=0.0, infl_top=6, infl_k=0.5, infl_smooth="all", infl_pool=False):
+                 lam_infl=0.0, infl_min=0.05, infl_mu=0.0, infl_top=6, infl_k=0.5, infl_smooth="all", infl_pool=False,
+                 clean_lemma=False):
         """recs: Viking-Age inscriptions for the language and spelling. aligned: also use sections whose word counts
         differ (step 2). contexts: spelling by era, epoch, area, region and carver, and word sequences by epoch (step 3);
         alpha is how many observations a level needs to outweigh the level above it. spelling_recs: further inscriptions
@@ -854,28 +855,80 @@ class Model:
                 self.emp[b][re.sub(r"(.)\1+", r"\1", a)] += 1
         self.n_pairs, self.n_pair_inscriptions = len(tp), len({id(r) for _, _, r in tpr})
         # the same word in different normalizations, learned from the data: forms that carvers spelled alike (each
-        # at least twice) and that differ by at most two sounds are one word (ræisti = ræisþi, þennsi = þannsi)
-        by_spell = defaultdict(Counter)
-        for a, b, r in tpr:
-            if id(r) in viking_set:
-                by_spell[re.sub(r"(.)\1+", r"\1", a)][b] += 1
-        parent = {}
+        # at least twice) and that differ by at most two sounds are one word (ræisti = ræisþi, þennsi = þannsi).
+        # clean_lemma (textmodel-26 candidate, analysplaner/2026-12-08-runlm-och-formel-tm26.md): key on key(w), require
+        # cosine spelling overlap >= 0.60 and edit distance 1, and block transitive chaining beyond distance 2.
+        self.clean_lemma = clean_lemma
+        self.lemma_of_key = {}
+        if clean_lemma:
+            emp_k = defaultdict(Counter)
+            for a, b, r in tpr:
+                if id(r) in viking_set:
+                    emp_k[key(b)][re.sub(r"(.)\1+", r"\1", a)] += 1
+            by_sp = defaultdict(list)
+            for k_, cnt_ in emp_k.items():
+                tot_ = sum(cnt_.values())
+                if tot_ < 4 or len(k_) < 3:
+                    continue
+                for sp_, v_ in cnt_.items():
+                    if v_ >= 2 and v_ / tot_ >= 0.15:
+                        by_sp[sp_].append(k_)
+            cand_pairs = {}
+            for ks_ in by_sp.values():
+                for i_, k1 in enumerate(ks_):
+                    for k2 in ks_[i_ + 1:]:
+                        a_, b_ = (k1, k2) if k1 < k2 else (k2, k1)
+                        if (a_, b_) in cand_pairs or a_[:1] != b_[:1] or _lev(a_, b_) != 1:
+                            continue
+                        c1, c2 = emp_k[a_], emp_k[b_]
+                        common = set(c1) & set(c2)
+                        num = sum(c1[s_] * c2[s_] for s_ in common)
+                        den = math.sqrt(sum(v_ * v_ for v_ in c1.values()) * sum(v_ * v_ for v_ in c2.values()))
+                        sim = num / den if den else 0.0
+                        if sim >= 0.60:
+                            cand_pairs[(a_, b_)] = sim
+            parent_k = {}
+            members = {}
 
-        def root(x):
-            while parent.get(x, x) != x:
-                parent[x] = parent.get(parent[x], parent[x])
-                x = parent[x]
-            return x
-        for _sp, ws in by_spell.items():
-            common = [w for w, c in ws.items() if c >= 2 and len(w) >= 3]
-            for i_, w1 in enumerate(common):
-                for w2 in common[i_ + 1:]:
-                    k1, k2 = key(w1), key(w2)
-                    if k1 != k2 and _lev(k1, k2) <= 2 and k1[:1] == k2[:1]:
-                        r1, r2 = root(w1), root(w2)
-                        if r1 != r2:
-                            parent[max(r1, r2)] = min(r1, r2)
-        self.lemma_of = {w: root(w) for w in parent}
+            def root_k(x):
+                while parent_k.get(x, x) != x:
+                    parent_k[x] = parent_k.get(parent_k[x], parent_k[x])
+                    x = parent_k[x]
+                return x
+            for (a_, b_), _sim in sorted(cand_pairs.items(), key=lambda kv: (-kv[1], kv[0])):
+                r1, r2 = root_k(a_), root_k(b_)
+                if r1 == r2:
+                    continue
+                m1, m2 = members.get(r1, {r1}), members.get(r2, {r2})
+                if all(_lev(x, y) <= 2 for x in m1 for y in m2):
+                    lo_, hi_ = (r1, r2) if r1 < r2 else (r2, r1)
+                    parent_k[hi_] = lo_
+                    members[lo_] = m1 | m2
+                    members.pop(hi_, None)
+            self.lemma_of_key = {k_: root_k(k_) for k_ in parent_k}
+            self.lemma_of = {}
+        else:
+            by_spell = defaultdict(Counter)
+            for a, b, r in tpr:
+                if id(r) in viking_set:
+                    by_spell[re.sub(r"(.)\1+", r"\1", a)][b] += 1
+            parent = {}
+
+            def root(x):
+                while parent.get(x, x) != x:
+                    parent[x] = parent.get(parent[x], parent[x])
+                    x = parent[x]
+                return x
+            for _sp, ws in by_spell.items():
+                common = [w for w, c in ws.items() if c >= 2 and len(w) >= 3]
+                for i_, w1 in enumerate(common):
+                    for w2 in common[i_ + 1:]:
+                        k1, k2 = key(w1), key(w2)
+                        if k1 != k2 and _lev(k1, k2) <= 2 and k1[:1] == k2[:1]:
+                            r1, r2 = root(w1), root(w2)
+                            if r1 != r2:
+                                parent[max(r1, r2)] = min(r1, r2)
+            self.lemma_of = {w: root(w) for w in parent}
         self.node, self.emp_ep = defaultdict(lambda: defaultdict(Counter)), defaultdict(lambda: defaultdict(Counter))
         self._tables, self._deriv, self._cand = {}, {}, {}
         if contexts:
@@ -1046,21 +1099,25 @@ class Model:
                 if located:
                     self.name_sites.append((float(r["lat"]), float(r["lon"]), nm, ck))
                 self.name_carver.extend((cv, nm, ck) for cv in carvers)
+        self.after_name, self.after_name_tot = Counter(), 0
         if lam_name:
             nm, after, after_all = Counter(), Counter(), Counter()
             for r in recs:
                 for _, p in sections(r.get("normalization")):
                     toks = re.findall(r'("?)([^\s,.;:!?/()\[\]"]+)', re.sub(r"<([^>]*)>", r"\1", p))
-                    prev = "<s>"
+                    prev, prev_nm = "<s>", False
                     for q, w in toks:
                         if not re.search(r"\w", w):
                             continue
                         w = normtok(w)
                         after_all[prev] += 1
+                        if prev_nm:
+                            self.after_name[w] += 1
+                            self.after_name_tot += 1
                         if q:
                             nm[w] += 1
                             after[prev] += 1
-                        prev = w
+                        prev, prev_nm = w, bool(q)
             for n in extra_names:  # a name lexicon's names the texts do not know: one attestation each
                 n = normtok(n)
                 if n not in nm and re.fullmatch(r"[a-zþðæøåöäąǫœáéíóúýęR]+", n):
@@ -1116,7 +1173,12 @@ class Model:
     def lemma_base(self, w):
         """lemma() without the inflection layer: the training forms' lemmas only. The masking test judges a reading
         right with this, so that the layer cannot make a wrong form right by calling it the same word."""
-        return key(self.lemma_of.get(w.lstrip("§"), w.lstrip("§"))) if w != "<unk>" else w
+        if w == "<unk>":
+            return w
+        if getattr(self, "clean_lemma", False):
+            k_ = key(w)
+            return self.lemma_of_key.get(k_, k_)
+        return key(self.lemma_of.get(w.lstrip("§"), w.lstrip("§")))
 
     def _edda(self, w):
         """Is w spelled as a word known only from the Icelandic texts (no carved form of its own)? The inflection
@@ -1393,6 +1455,13 @@ class Model:
     def p_name(self, prev):
         """P(a name the vocabulary does not know | previous word)."""
         return self.lam_name * self.name_after.get(prev, self.name_f0) / self.name_f0
+
+    def p_after_name(self, w):
+        """P(word w | previous word was a name), smoothed towards the unigram continuation probability."""
+        pc = self.pc.get(w, 0.0)
+        if not getattr(self, "after_name_tot", 0):
+            return pc
+        return (self.after_name.get(w, 0) + 10.0 * pc) / (self.after_name_tot + 10.0)
 
 
 def key(w):
@@ -1835,7 +1904,7 @@ def restore(model, groups, gap, signs=(), ctx=None, window=2, n_cands=60, use_do
             context_cands=False, name_cands=0, adapt=0.0, trigram=False, cache=0.0, area=None, by_word=False,
             words=None, site=None, near_km=20.0, lam_near=0.0, near_sites=None, allowed=None, carver=None, lam_carver=0.0,
             trace_eps=0.0, segments=None, hard=None, div_rate=None, name_scale=1.0, var_cands=0, origins=None,
-            word_runes=None):
+            word_runes=None, fix_cands=False):
     """Fill a run of lost runes. groups are the carved groups (dividers between them) with every lost rune written '?';
     gap is (group index, first position, last position + 1) of the run to fill. Candidate fillings come from the words
     whose spelling fits the preserved runes around the gap (and, for gaps of one or two runes, every combination of
@@ -1917,6 +1986,7 @@ def restore(model, groups, gap, signs=(), ctx=None, window=2, n_cands=60, use_do
     if names_arg and not cache_arg:  # names of the stone's neighbours and of its carver's circle
         cache_arg = names_arg
     pre = defaultdict(float)
+    pre_word = {}
     pre_names = defaultdict(float)
     pre_vars = defaultdict(float)
     tolv = getattr(model, "tol_variants", None) or {}
@@ -1931,12 +2001,34 @@ def restore(model, groups, gap, signs=(), ctx=None, window=2, n_cands=60, use_do
                 if pat.match(key_):
                     f = key_[g0 - a:g1 - a]
                     if context_cands:
-                        sc = max(p_ * model.p_word(w, prev_w if a == 0 else "<s>") *
-                                 (model.p_word(next_w, w) if (next_w and b == len(g)) else 1.0)
-                                 for w, p_ in model.index[key_].items())
+                        if fix_cands:
+                            pw = prev_w if (a == 0 or a == g0) else "<s>"
+                            nw = next_w if (next_w and (b == len(g) or b == g1)) else None
+                            nw_is_nm = bool(nw and nw.startswith("§"))
+                            pw_is_nm = bool(pw and pw.startswith("§"))
+                            best_w, sc = None, -1.0
+                            for w, p_ in model.index[key_].items():
+                                pl = model.p_after_name(w) if pw_is_nm else model.p_word(w, pw or "<s>")
+                                pr = (model.p_name(w) if (nw_is_nm and model.names is not None) else
+                                      1.0 if (nw is None or nw_is_nm) else model.p_word(nw, w))
+                                v_ = p_ * pl * pr
+                                if v_ > sc:
+                                    sc, best_w = v_, w
+                        else:
+                            sc = max(p_ * model.p_word(w, prev_w if a == 0 else "<s>") *
+                                     (model.p_word(next_w, w) if (next_w and b == len(g)) else 1.0)
+                                     for w, p_ in model.index[key_].items())
+                            best_w = None
                     else:
-                        sc = max(p_ * (model.uni.get(w, 0) + 0.5) / ntok for w, p_ in model.index[key_].items())
-                    pre[f] = max(pre[f], sc)
+                        best_w, sc = None, -1.0
+                        for w, p_ in model.index[key_].items():
+                            v_ = p_ * (model.uni.get(w, 0) + 0.5) / ntok
+                            if v_ > sc:
+                                sc, best_w = v_, w
+                    if f not in pre or sc > pre[f]:
+                        pre[f] = sc
+                        if best_w is not None:
+                            pre_word[f] = best_w
                     if org is not None:
                         org[f].add("vocabulary")
                     tv = tolv.get(key_) if var_cands else None
@@ -1965,9 +2057,31 @@ def restore(model, groups, gap, signs=(), ctx=None, window=2, n_cands=60, use_do
                     if org is not None:
                         org[f].add("names")
     ranked = [f for f, _ in sorted(pre.items(), key=lambda kv: -kv[1])]
-    cands = [f for f in ranked if ok(f)][:n_cands]
-    if soft:  # the best candidates whatever the traces say, in case a trace is misread
-        cands += [f for f in ranked[:n_cands] if f not in cands and ok_hard(f)]
+    if fix_cands:
+        def _diverse(fs, limit, seen=()):
+            prim, over, per_l, taken = [], [], Counter(), set(seen)
+            for f_ in fs:
+                if f_ in taken:
+                    continue
+                taken.add(f_)
+                w_ = pre_word.get(f_)
+                lk = model.lemma(w_) if w_ else None
+                if lk is not None and per_l[lk] >= 3:
+                    over.append(f_)
+                else:
+                    if lk is not None:
+                        per_l[lk] += 1
+                    prim.append(f_)
+                    if len(prim) >= limit:
+                        return prim
+            return (prim + over)[:limit]
+        cands = _diverse((f for f in ranked if ok(f)), n_cands)
+        if soft:
+            cands += _diverse((f for f in ranked[:n_cands * 2] if ok_hard(f)), n_cands, seen=cands)
+    else:
+        cands = [f for f in ranked if ok(f)][:n_cands]
+        if soft:  # the best candidates whatever the traces say, in case a trace is misread
+            cands += [f for f in ranked[:n_cands] if f not in cands and ok_hard(f)]
     if pre_vars:  # the tolerance variants' quota (textmodel-20 candidate), before the names'
         varied = [f for f, _ in sorted(pre_vars.items(), key=lambda kv: -kv[1])]
         cands += [f for f in varied if f not in cands and (ok(f) or (soft and ok_hard(f)))][:var_cands]

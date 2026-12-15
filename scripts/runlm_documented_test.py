@@ -103,19 +103,20 @@ FORMEL_APP = ["--contexts", "--lam_class", "0.2", "--tolerance", "0.02", "--wind
 FORMEL_PLAN = "analysplaner/2026-11-28-formelmodellen-tm25.md (sha eb6d6962)"
 
 
-def formel_sim(fold: int, n_groups: int, per: int, cache: str | None):
+def formel_sim(fold: int, n_groups: int, per: int, cache: str | None, extra_flags=()):
     """The simulated gaps for the formula model's weights in part `fold`, made as in scripts/runlm_restore_test.py
     --formel (scripts/runlm_formel_sim.simulate with the app's flags), from the stones the app's model for the part
     learned from (textmodel.fold_of ≠ fold). Returns (training records, test stones, groups, simulated rows)."""
     from scripts.runlm_formel_sim import simulate
     test_sigs = {r["signum"] for r in tm._records()["V"] if tm.fold_of(r["signum"]) == fold}
-    sig = {"fold": fold, "app": FORMEL_APP, "groups": n_groups, "per_group": per, "plan": FORMEL_PLAN}
-    train_recs, groups, sim = simulate(test_sigs, FORMEL_APP, fold, n_groups, per, cache, sig, f"del {fold}")
+    flags = list(FORMEL_APP) + list(extra_flags)
+    sig = {"fold": fold, "app": flags, "groups": n_groups, "per_group": per, "plan": FORMEL_PLAN}
+    train_recs, groups, sim = simulate(test_sigs, flags, fold, n_groups, per, cache, sig, f"del {fold}")
     return train_recs, test_sigs, groups, sim
 
 
 
-def formel_fields(x, gold, counts, beta, G, GL):
+def formel_fields(x, gold, counts, beta, G, GL, feats="both"):
     """The formula model on one documented gap (x: a row with the read_stone fields words_full, n_lost_span, ctx,
     gap_ix): the app's ten best words reranked as in the masking test, then the app's choice and percentage
     (calibrate_words) on the reranked distribution. Also the choice straight after the reranking (_q), and the check that
@@ -146,12 +147,12 @@ def formel_fields(x, gold, counts, beta, G, GL):
                   "beta0_same": True, "alts_formel": x.get("alts"), "alts_ok_formel": x.get("alts_ok"),
                   "words_top": [(w, round(p, 8)) for w, p in sorted(words.items(), key=lambda kv: -kv[1])[:15]]})
         return x
-    X = counts.features(items, ctx, gi)
+    X = formel.extract_features(counts, items, ctx, gi, feats, x.get("sig"))
     q = formel.rerank_probs(X, beta)
     w_f, p_f, cd, d2, s = choose(q)
     j = int(np.argmax(q))
     w_q = items[j][0]
-    w_0 = choose(formel.rerank_probs(X, formel.BETA0))[0]
+    w_0 = choose(formel.rerank_probs(X, formel.beta0_for(feats)))[0]
     p_app_raw = words.get(x["word"]) if x["word"] else None
     x.update({"word_formel": w_f, "p_formel": None if p_f is None else round(p_f, 4), "word_ok_formel": ok(w_f),
               "formel_changed": w_f != x["word"],
@@ -173,18 +174,24 @@ def formel_fields(x, gold, counts, beta, G, GL):
 
 
 def run(fold: int, out_path: str, own_d: bool = False, name_scale: float = 1.0, formel_feats: str | None = None,
-        formel_l2: float = 1.0, formel_groups: int = 4, formel_per: int = 40, formel_cache: str | None = None):
+        formel_l2: float = 1.0, formel_groups: int = 4, formel_per: int = 40, formel_cache: str | None = None,
+        tm26_fixes: bool = False):
     d = tm._records()
     G_cal = d["G"]
     recs = [r for r in d["V"] if tm.fold_of(r["signum"]) == fold]
+    extra_flags = ["--tm26_fixes"] if tm26_fixes else []
+    model_override = None
+    if tm26_fixes:
+        train_m = [r for r in d["V"] if tm.fold_of(r["signum"]) != fold]
+        model_override = rl.Model(train_m, edda_tokens=d["edda"], clean_lemma=True, **tm.MODEL)
     meta = None
     if formel_feats:
         from src import runlm_formel as formel
-        train_recs, test_sigs, groups, sim = formel_sim(fold, formel_groups, formel_per, formel_cache)
+        train_recs, test_sigs, groups, sim = formel_sim(fold, formel_groups, formel_per, formel_cache, extra_flags=extra_flags)
         assert not {r["signum"] for r in recs} - test_sigs and not test_sigs & {r["signum"] for r in train_recs}
         counts, beta, meta = formel.fit_fold(test_sigs, sim, train_recs, groups, formel_feats, formel_l2)
         meta = {"features": formel_feats, "l2": formel_l2, "groups": formel_groups, "per_group": formel_per,
-                "cache": formel_cache, "app_flags_sim": FORMEL_APP, "plan": FORMEL_PLAN, **meta}
+                "cache": formel_cache, "app_flags_sim": FORMEL_APP + extra_flags, "plan": FORMEL_PLAN, **meta}
         print(f"del {fold}: formelmodellen β {meta['beta']} ur {meta['n_sim_reachable']} nåbara simulerade luckor "
               f"(av {meta['n_sim']})", flush=True)
     rows = []
@@ -194,7 +201,7 @@ def run(fold: int, out_path: str, own_d: bool = False, name_scale: float = 1.0, 
             continue
         by_gap = {(g[gp[0]], tuple(gp)): (g, gp, w, tok, t) for g, gp, w, tok, t in its}
         for x in read_stone(r, [(g, gp, w, tok) for g, gp, w, tok, _ in its], own_d=own_d, name_scale=name_scale,
-                            formel_inputs=bool(formel_feats)):
+                            formel_inputs=bool(formel_feats), model=model_override, fix_cands=tm26_fixes):
             g, gp, w, tok, t = by_gap[(x["group"], tuple(x["gap"]))]
             gold = rl.normtok(tok.replace("[", "").replace("]", "").lstrip("…")) if tok and tok != "..." else None
             word = x["word"]
@@ -210,7 +217,8 @@ def run(fold: int, out_path: str, own_d: bool = False, name_scale: float = 1.0, 
                          "alts_ok": [bool(gold and w_ and w_ != "<unk>" and rl.same_word(w_.lstrip("§"), gold)) for w_, _ in x.get("alts") or []]})
             if formel_feats:
                 rows[-1] = formel_fields(dict(rows[-1], words_full=x["words_full"], n_lost_span=x["n_lost_span"],
-                                              ctx=x["ctx"], gap_ix=x["gap_ix"]), gold, counts, beta, G_cal, d["GL"])
+                                              ctx=x["ctx"], gap_ix=x["gap_ix"]), gold, counts, beta, G_cal, d["GL"],
+                                         feats=formel_feats)
         if i % 10 == 0:
             print(f"del {fold}: {i + 1} av {len(recs)} stenar, {len(rows)} luckor", flush=True)
     json.dump({"fold": fold, "rows": rows, **({"formel": meta} if meta else {})}, open(out_path, "w"), ensure_ascii=False, indent=1)
@@ -270,12 +278,14 @@ if __name__ == "__main__":
     ap.add_argument("--summary")
     ap.add_argument("--own_d", action="store_true", help="the carver's own divider rate (rl.stone_divider_rate)")
     ap.add_argument("--name_scale", type=float, default=1.0, help="factor on composed names (§) while filling")
-    ap.add_argument("--formel", default=None, choices=["pos", "agree", "both"],
-                    help="formelmodellen: omrangordning av appens tio bästa ord (av som standard; textmodel-25-kandidat)")
+    from src import runlm_formel as formel
+    ap.add_argument("--formel", default=None, choices=sorted(formel.FEATURES),
+                    help="formelmodellen: omrangordning av appens tio bästa ord (av som standard)")
     ap.add_argument("--formel_l2", type=float, default=1.0, help="formelmodellen: L2-straffet λ (mot appens rangordning)")
     ap.add_argument("--formel_groups", type=int, default=4, help="formelmodellen: grupper av träningsstenar med simulerade luckor")
     ap.add_argument("--formel_sim", type=int, default=40, help="formelmodellen: stenar per grupp")
     ap.add_argument("--formel_cache", default=None, help="formelmodellen: fil för de simulerade luckorna (finns den används den)")
+    ap.add_argument("--tm26_fixes", action="store_true", help="textmodel-26: ren lemma_of + fixade kandidatkontexter")
     ap.add_argument("--summary_formel", help="appen mot formelmodellen över delarna (prefix för _f0.json … _f4.json)")
     a = ap.parse_args()
     if a.summary:
@@ -284,4 +294,4 @@ if __name__ == "__main__":
         summary_formel(a.summary_formel)
     else:
         run(a.fold, a.out or os.path.join(ROOT, "utdata", "runlm_forfining", f"dokumenterade_f{a.fold}.json"), a.own_d, a.name_scale,
-            a.formel, a.formel_l2, a.formel_groups, a.formel_sim, a.formel_cache)
+            a.formel, a.formel_l2, a.formel_groups, a.formel_sim, a.formel_cache, tm26_fixes=a.tm26_fixes)

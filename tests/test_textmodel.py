@@ -91,3 +91,25 @@ def test_compare_rundata_aligns_and_is_strict_on_short_words():
     assert ("þoru", "þry", False) in got        # same_word's ratio would let these pass; short words must be equal
     assert ("was", "vas", True) in got          # w and v are one letter
     assert c["filled"] == 1 and c["filled_same"] == 0
+
+
+def test_textmodel26_formel_calibration_and_rerank():
+    import json, os
+    from src import runlm_formel as rf, textmodel as tm
+    assert tm.VERSION == "textmodel-26"
+    assert tm.MODEL.get("clean_lemma") is True and tm.FILL.get("fix_cands") is True
+    cal_path = os.path.join(tm.rl.ROOT, "data", "runlm_calibration.json")
+    cal = json.load(open(cal_path, encoding="utf-8"))
+    fm = cal.get("formel") or {}
+    assert fm.get("features") == "v2_area" and fm.get("l2") == 3.0
+    assert set(fm.get("beta_by_fold", {})) == {"0", "1", "2", "3", "4"}
+    assert len(fm.get("beta_mean", [])) == len(rf.BETA0_V2)
+    # Verify _rerank_gap_words preserves the top-10 probability mass and prefers agreeing verb
+    recs = [{"signum": f"U {i}", "period": "V", "transliteration": "a : ok : b : letu : raisa : stain",
+             "normalization": '"A ok "B letu ræisa stæin.'} for i in range(6)]
+    counts = rf.Counts(recs)
+    wdist = {"let": 0.45, "letu": 0.40, "satti": 0.05}
+    ctx = [("§a", 0.99), ("ok", 0.99), ("§b", 0.99), ("let", 0.45), ("ræisa", 0.99), ("stæin", 0.99)]
+    rr = tm._rerank_gap_words(counts, fm["beta_mean"], "v2_area", wdist, ctx, 3, "U 999")
+    assert abs(sum(rr.values()) - sum(wdist.values())) < 1e-6
+    assert max(rr, key=rr.get) == "letu"

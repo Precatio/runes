@@ -321,3 +321,31 @@ def test_a_carver_who_divides_every_word_makes_a_boundary_inside_a_group_costly(
     divided = stone_divider_rate(m, ["þurir", "raisþi", "stain", "þansi", "aft", "faþur", "sin"])
     undivided = stone_divider_rate(m, ["þurirraisþistainþansiaftfaþursin"])
     assert divided > m.d > undivided
+
+
+def test_clean_lemma_prevents_chaining_and_unifies_keys():
+    # Even when carvers occasionally write 'sin' for 'stæin' and 'sun', clean_lemma keeps stæin, sinn, sun distinct
+    # while always unifying stæin/sten and gærði/gærþi via key(), and sun/son when both are carved 'sun'.
+    recs = (
+        [_rec(f"A {i}", "stain sin sun karþi", "stæin sinn sun gærði") for i in range(20)] +
+        [_rec(f"B {i}", "stin sin sun karþi", "sten sin son gærþi") for i in range(6)] +
+        [_rec(f"C {i}", "sin sun", "stæin sinn") for i in range(3)]  # noisy overlap that triggers old transitive chain
+    )
+    m_clean = Model(recs, clean_lemma=True)
+    assert m_clean.lemma("stæin") == m_clean.lemma("sten")
+    assert m_clean.lemma("gærði") == m_clean.lemma("gærþi")
+    assert m_clean.lemma("sun") == m_clean.lemma("son")
+    assert len({m_clean.lemma("stæin"), m_clean.lemma("sinn"), m_clean.lemma("sun")}) == 3
+
+
+def test_fix_cands_handles_undivided_groups_and_composed_names():
+    from src.runlm import restore
+    recs = (
+        [_rec(f"D {i}", "hialbi salu auþbiarnar", 'hialpi salu "Auðbiornar') for i in range(8)] +
+        [_rec(f"E {i}", "han uarþ uistr tuþr", "hann varð vestr døþr") for i in range(8)]
+    )
+    m = Model(recs, lam_name=0.05, clean_lemma=True)
+    assert m.p_after_name("varð") >= 0.0
+    # undivided group uistr???? should still see prev_w='uistr' (vestr) and rank tuþr (døþr) first
+    res = restore(m, ["han", "uarþ", "uistr????"], (2, 5, 9), context_cands=True, n_cands=10, fix_cands=True)
+    assert res and res[0][0] == "tuþr"

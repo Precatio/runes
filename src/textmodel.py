@@ -18,9 +18,10 @@ from collections import Counter, OrderedDict
 from datetime import datetime, timezone
 
 from src import runlm as rl
+from src import runlm_formel as rf
 from src import rungloss as rg
 
-VERSION = "textmodel-19"
+VERSION = "textmodel-26"
 K = 5
 CACHE = os.path.join(rl.ROOT, "data", "cache", "textmodel", VERSION)
 CACHE_LOO = CACHE + "-loo"  # readings with the leave-one-out model
@@ -33,28 +34,26 @@ OWN_D = True
 # name_cands=40 (textmodel-18): namnmatcharens kandidater med egen kvot, så att sällsynta namn når poängsättningen i
 # stället för att drunkna bland ordförrådets kandidater. A/B på samma maskeringsprov: 8 luckor vunna (guðfastr,
 # þormóð, huskarl …), ingen förlorad; dokumenterade luckor 248 → 249 rätt av 361, ≥95-felantalet oförändrat.
+# fix_cands=True (textmodel-26): rättar kandidatgenereringen vid sammansatta namn (§-grannar),
+# odelade grupper och breddar kandidatlistan (högst 3 stavningar per lemma i första passet).
 FILL = dict(window=None, char_fills=15, context_cands=True, n_cands=100, by_word=True, near_km=10.0, lam_near=0.1,
-            trace_eps=0.05, name_cands=40)
-# tolerance=0.02 (textmodel-19): toleranslagret – varje belagd stavning utökas med regelgenererade varianter (slut-R,
-# h-, obetonad vokal, i/e/a, nasal före k/t/b, svarabhakti; högst två regler) till straffet λ per regel, så att ord
-# vars huggna stavning saknas i träningsmaterialet kan nås. Plan låst innan resultat (utdata/runlm_forfining/
-# analysplan_tm19.md); λ valt på veck 0, veck 1–4: inne i ord +8/−2, hela ord +5/−3, säkra fel 16 → 15; dok5 252 av 361
-# (249) med 2 fel bland 158 svar ≥ 95 % (4). Liten effekt, inga fler säkra fel.
+            trace_eps=0.05, name_cands=40, fix_cands=True)
+# clean_lemma=True (textmodel-26): nycklar lemma_of på key(w) med stavningsöverlapp ≥ 0,60 och maxdiameter lev ≤ 2
+# (rättar transitiv hopslagning av 15 orelaterade ord i en komponent). Plan låst innan resultat
+# (analysplaner/2026-12-08-runlm-och-formel-tm26.md, sha a1b26e55); v2_area + L2=3 valt på veck 0, veck 1–4 mot tm19:
+# +28/−17 (+11 netto, same_word +10), mot tm25: +31/−23 (+8 netto, verb +10/−4, namn +7/−4); dok5 med ny kalibrering:
+# 255/361 rätt (163 ≥95 % med 2 fel = 98,8 %).
 MODEL = dict(aligned=True, lam_name=0.05, contexts=True, alpha=100.0, kappa_e=50.0, lm_beta=200.0, lam_class=0.2,
-             tolerance=0.02, tol_max_rules=2)
+             tolerance=0.02, tol_max_rules=2, clean_lemma=True)
 EPOCH_LABEL = {"800": "800-talet", "900": "900-talet", "1000": "1000–1070", "1100": "1070–1150"}
 # What the tests showed (METHODS.md 8.1), shown with the results so that a reader can judge them. Runestones, with the
-# calibrated choice of textmodel-19 (scripts/runlm_list_calibrate.py, cross-validated with whole stones held out;
-# numbers from utdata/runlm_forfining/validering_tm19.py on the tm19 generation): the masking test (inside a word 698
-# gaps, whole words 698; at least 95 %: 409 gaps), the editors' restored gaps (256 at ≥ 95 %), the documented gaps end
-# to end (361; 155 at ≥ 95 % cross-validated; scripts/runlm_documented_test.py, dok5), the dating test (1 670
-# runestones) and the masking test with simulated traces, half of each hidden rune visible (whole words; one trace in
-# five misread for with_misread_traces). The masking figures are measured on the mask4 generation of the test
-# (textmodel-18: inside 0.755, whole 0.587, sure 0.951, documented 0.69); textmodel-17 published the older mask3
-# generation's, so those are not comparable one to one.
-VALIDATION = {"inside_word": 0.764, "whole_word": 0.592, "sure_right": 0.954, "rundata_sure": 0.996,
+# calibrated choice of textmodel-26 (scripts/runlm_list_calibrate.py + v2_area formel reranker, cross-validated with
+# whole stones held out; utdata/runlm_forfining/tm26/kalib/fit_rapport.txt and dok5_kal26): masking inside a word (698;
+# 0.774), whole words (698; 0.602), sure_right at ≥ 95 % over both masking sets (422/428 = 0.986), editors' restored
+# gaps at ≥ 95 % (279/281 = 0.993), documented gaps end to end (361; 255 right = 0.706, 161/163 = 0.988 at ≥ 95 %).
+VALIDATION = {"inside_word": 0.774, "whole_word": 0.602, "sure_right": 0.986, "rundata_sure": 0.993,
               "with_traces": 0.842, "with_misread_traces": 0.769, "dating_epoch": 0.585, "dating_near": 0.948,
-              "documented_right": 0.698, "documented_sure": 0.987}
+              "documented_right": 0.706, "documented_sure": 0.988}
 
 _lock = threading.Lock()  # guards the dictionaries below; held only to look up or store, never while a model is built
 _build_lock = threading.Lock()  # one model built at a time (about 30 s and 400 MB each)
@@ -85,13 +84,15 @@ def _load_records() -> dict:
     if "by" not in _data:
         recs = rl.load_rundata()
         cal = os.environ.get("RUNLM_CALIBRATION") or os.path.join(rl.ROOT, "data", "runlm_calibration.json")
+        cal_data = json.load(open(cal, encoding="utf-8")) if os.path.exists(cal) else {}
         _data.update(recs=recs, by={r["signum"]: r for r in recs},
                      V=[r for r in recs if rl.viking(r) and r.get("transliteration") and r.get("normalization")],
                      da=rg.load_danish(recs), edda=rl.edda_tokens(),
-                     T=json.load(open(cal))["dating_temperature"] if os.path.exists(cal) else None,
-                     B=(json.load(open(cal)).get("word_recal") or {}).get("B") if os.path.exists(cal) else None,
-                     G=(json.load(open(cal)).get("gap_recal") or None) if os.path.exists(cal) else None,
-                     GL=(json.load(open(cal)).get("gap_list") or None) if os.path.exists(cal) else None)
+                     T=cal_data.get("dating_temperature"),
+                     B=(cal_data.get("word_recal") or {}).get("B"),
+                     G=cal_data.get("gap_recal"),
+                     GL=cal_data.get("gap_list"),
+                     FM=cal_data.get("formel"))
         if _data["G"]:
             _data["G"] = (_data["G"]["B"], set(_data["G"]["top50"]), name_keys(recs))
         if _data["GL"]:
@@ -118,6 +119,10 @@ def bundle(k: int) -> dict:
         b = cached()  # built by the request this one waited for
         if b is None:
             b = _build(lambda r: fold_of(r["signum"]) != k)
+            if isinstance(b, dict) and "formel_beta" in b:
+                by_fold = ((_data.get("FM") or {}).get("beta_by_fold") or {})
+                if str(k) in by_fold:
+                    b["formel_beta"] = by_fold[str(k)]
             with _lock:
                 _bundles[k] = b
                 while len(_bundles) > MAX_BUNDLES:
@@ -168,19 +173,25 @@ def _lexicon_kwargs(keep) -> dict:
 def _build(keep) -> dict:
     if True:
         d = _records()
-        m = rl.Model([r for r in d["V"] if keep(r)], edda_tokens=d["edda"], **MODEL, **_lexicon_kwargs(keep))
+        train_v = [r for r in d["V"] if keep(r)]
+        m = rl.Model(train_v, edda_tokens=d["edda"], **MODEL, **_lexicon_kwargs(keep))
         rest = [r for r in d["recs"] if keep(r)]
         da_recs = [dict(r, translation_da=d["da"][r["signum"]]) for r in rest if r["signum"] in d["da"]]
         # how common each word is in the texts the model learned from, over all its normalized forms (for recal)
-        freq = Counter(rl.normtok(b_) for r in d["V"] if keep(r) for _, p in rl.sections(r["normalization"])
+        freq = Counter(rl.normtok(b_) for r in train_v for _, p in rl.sections(r["normalization"])
                        for b_ in rl.norm_words(p))
         fk = Counter()
         for w_, c_ in freq.items():
             fk[rl.key(w_)] += c_
+        fm = d.get("FM") or {}
+        beta = fm.get("beta_mean") if fm else None
         return {
             "model": m, "fk": fk, "en": rg.Glossary([r for r in rest if r.get("translation_en")]),
             "da": rg.Glossary(da_recs, field="translation_da", words=rg._danish, src="normalization_ows") if da_recs else None,
-            "ows": rg.ows_map(rest)}
+            "ows": rg.ows_map(rest),
+            "formel_counts": rf.Counts(train_v) if beta is not None else None,
+            "formel_beta": beta,
+            "formel_features": fm.get("features", "v2_area")}
 
 
 def recal(b: dict, p: float, w: str, runes: str, B) -> float:
@@ -432,6 +443,24 @@ def _covering(intervals, a, e):
     return {(s, t) for s, t in intervals if s < e and a < t}
 
 
+def _rerank_gap_words(counts, beta, feats: str, wdist: dict, sent_words: list[str],
+                      gap_word_idx: int, signum: str | None) -> dict:
+    """Rerank a gap's top-10 candidate words with the formel/agreement model (textmodel-26),
+    preserving the top-10 probability sum so downstream list calibration sees the exact same scale."""
+    if not wdist or counts is None or beta is None or not (0 <= gap_word_idx < len(sent_words)):
+        return wdist
+    w10 = [(w, p) for w, p in sorted(wdist.items(), key=lambda kv: -kv[1]) if w != "<unk>" and p > 0][:10]
+    if len(w10) < 2:
+        return wdist
+    s = sum(p for _, p in w10)
+    X = rf.extract_features(counts, w10, sent_words, gap_word_idx, feats, signum=signum)
+    q = rf.rerank_probs(X, beta)
+    out = dict(wdist)
+    for (w, _), qi in zip(w10, q, strict=False):
+        out[w] = float(qi * s)
+    return dict(sorted(out.items(), key=lambda kv: -kv[1]))
+
+
 def _read(r, groups, breaks, b, allowed, base, d, trace_at=None, alt=True):
     """trace_at: the traces by a lost rune's place in the text (every rune counted), instead of allowed – to carry them
     over to another division into words. alt: also read with the editors' word boundaries where they differ from the
@@ -472,18 +501,48 @@ def _read(r, groups, breaks, b, allowed, base, d, trace_at=None, alt=True):
     combos, gaps, words = (rl.restore_all(m, work, signs=breaks, only=fillable, site=site, allowed=traces, details=details,
                                           positions=positions, hard=hard, near_sites=near, div_rate=dr, **FILL) if fillable else ([], [], {}))
     best = list(combos[0][0]) if combos else []
-    if d.get("GL"):
-        # the word with the highest calibrated probability is the gap's choice (textmodel-17): on the documented gaps the
-        # model's own first choice was often a name it had composed where a formula word was right; the filling follows
-        # the chosen word. Gaps whose filling covers two words (merge_runs) keep the model's choice.
+    orig_top = {n: max(wd, key=wd.get) for n, wd in words.items() if wd}
+    # Formel- och kongruensomrankning (textmodel-26): omrankar topp-10 orden i enkelordsluckor utifrån
+    # meningens preliminära läsning (numerus, modus, NP-kongruens, positions- och landskapsmönster) före kalibrering.
+    if gaps and b.get("formel_counts") is not None and b.get("formel_beta") is not None:
+        filled_pre = list(groups)
+        for (gi, a, e), f in sorted(zip(gaps, best, strict=False), key=lambda x: (-x[0][0], -x[0][1])):
+            filled_pre[gi] = filled_pre[gi][:a] + f + filled_pre[gi][e:]
+        parts_pre, sg_pre = _parts(filled_pre, breaks)
+        _, read_pre, _, _, _, _ = rl.decode_epochs(m, parts_pre, sg_pre, path=rl.context(r)[:5], d=dr)
+        sent_ctx = [(w, p) for _, _, w, p in read_pre]
+        feats = b.get("formel_features", "v2_area")
+        fc, fb = b["formel_counts"], b["formel_beta"]
+        for n, ((gi, a, e), f) in enumerate(zip(gaps, best, strict=False)):
+            wd = words.get(n) or {}
+            if not wd or (positions.get(n) and len({max(p_, key=p_.get) for p_ in positions[n] if p_}) > 1):
+                continue
+            at = sum(len(x.replace("?", "")) for x in filled_pre[:gi]) + len(filled_pre[gi][:a].replace("?", ""))
+            a_, e_ = at, at + len(f)
+            hits = [wi for wi, (i, j, _, _) in enumerate(read_pre) if i < e_ and a_ < j]
+            if len(hits) != 1:
+                continue
+            wi = hits[0]
+            words[n] = _rerank_gap_words(fc, fb, feats, wd, sent_ctx, wi, r["signum"])
+            if positions.get(n):
+                positions[n] = [_rerank_gap_words(fc, fb, feats, p_, sent_ctx, wi, r["signum"]) if p_ else p_
+                                for p_ in positions[n]]
+    if gaps:
+        # the word with the highest calibrated probability (or reranked top word without GL) is the gap's choice:
+        # the filling follows the chosen word. Gaps whose filling covers two words (merge_runs) keep the model's choice.
         for n, (gi, a, e) in enumerate(gaps):
             wd = words.get(n) or {}
             if not wd or (positions.get(n) and len({max(p_, key=p_.get) for p_ in positions[n] if p_}) > 1):
                 continue
-            whole_pre = a == 0 and e == len(work[gi])
-            cd = calibrate_words(wd, len(lost[(gi, a, e)]), d["GL"], whole_pre)
-            w_star = max(cd, key=cd.get)
-            if w_star == max(wd, key=wd.get) or cd[w_star] <= 0:
+            if d.get("GL"):
+                whole_pre = a == 0 and e == len(work[gi])
+                cd = calibrate_words(wd, len(lost[(gi, a, e)]), d["GL"], whole_pre)
+                w_star = max(cd, key=cd.get)
+                if cd[w_star] <= 0:
+                    w_star = max(wd, key=wd.get)
+            else:
+                w_star = max(wd, key=wd.get)
+            if w_star == orig_top.get(n):
                 continue
             lm = m.lemma(w_star)
             fits = [(p_, f_) for f_, p_, w_ in details.get(n, []) if w_ and w_ != "<unk>" and m.lemma(w_) == lm]

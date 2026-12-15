@@ -73,6 +73,10 @@ ap.add_argument("--formel_groups", type=int, default=4, help="formelmodellen: gr
 ap.add_argument("--formel_sim", type=int, default=40, help="formelmodellen: stenar per grupp")
 ap.add_argument("--formel_cache", default=None, help="formelmodellen: fil med luckornas indata (appens förslag, läsningen); "
                                                      "finns den används den i stället för att köra modellen, annars skrivs den")
+ap.add_argument("--tm26_fixes", action="store_true",
+                help="textmodel-26: ren lemma_of + fixade kandidatkontexter i restore (av som standard)")
+ap.add_argument("--clean_lemma", action="store_true", help="textmodel-26: enbart ren lemma_of")
+ap.add_argument("--fix_cands", action="store_true", help="textmodel-26: enbart fixade kandidatkontexter i restore")
 ap.add_argument("--out", default=None)
 # imported (scripts.runlm_documented_test --formel uses its simulated gaps): the defaults, set by the importer;
 # the run itself (below) only as a script
@@ -214,7 +218,8 @@ def fill_gap(m, r, groups, kind, gi, g0, g1, truth, gword, allowed, infl, formel
                   cache=args.cache, area=context(r)[3] if args.area_lm else None, by_word=args.by_word,
                   site=(float(r["lat"]), float(r["lon"])) if (args.near and r.get("lat") is not None) else None,
                   near_km=args.near_km, lam_near=args.near, allowed=allowed, ctx=ctx,
-                  carver=carver, lam_carver=args.carver_names, trace_eps=args.trace_eps)
+                  carver=carver, lam_carver=args.carver_names, trace_eps=args.trace_eps,
+                  fix_cands=bool(args.tm26_fixes or args.fix_cands))
     fills = [f for f, _ in res]
     p = dict(res)
     # the word read at the gap with the best filling: is it the right word, whatever its spelling?
@@ -260,6 +265,7 @@ def make_model(train, held):
     mm = Model(train, edda_tokens=ET, aligned=True, lam_name=args.lam_name, lam_class=args.lam_class, tolerance=args.tolerance,
                lam_doc=args.lam_doc, area_lm=args.area_lm, lit_tokens=LIT, lam_lit=args.lit, lex_words=LEX, lam_lex=args.lex, extra_names=xnames,
                lam_infl=args.infl, infl_min=args.infl_min, infl_mu=args.infl_mu, infl_smooth=args.infl_smooth,
+               clean_lemma=bool(args.tm26_fixes or args.clean_lemma),
                **(dict(contexts=True, alpha=100.0, kappa_e=50.0, lm_beta=200.0) if args.contexts else {}))
     mm.near_scale = args.near_scale
     return mm

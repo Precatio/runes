@@ -157,7 +157,8 @@ def formel_flags(args):
          "--tolerance", str(args.tolerance), "--near", str(args.near), "--near_km", str(args.near_km),
          "--name_cands", str(args.name_cands)]
     return f + [x for x, on in (("--context_cands", args.context_cands), ("--by_word", args.by_word),
-                                ("--area_lm", args.area_lm), ("--own_d", args.own_d)) if on]
+                                ("--area_lm", args.area_lm), ("--own_d", args.own_d),
+                                ("--tm26_fixes", getattr(args, "tm26_fixes", False))) if on]
 
 
 def formel_fold(args, k, test):
@@ -179,7 +180,7 @@ def formel_fold(args, k, test):
     return meta, counts, beta
 
 
-def formel_row(m, words, restored, ctx, gi, counts, beta):
+def formel_row(m, words, restored, ctx, gi, counts, beta, feats="both", signum=None):
     """The formula model on one gap: the ten best words (not <unk>) reranked, their probabilities replaced by the
     reranked ones times the ten's share; the first choice, its probability, the next three (as alts) and whether it
     agrees with Rundata, as in the row's own fields."""
@@ -188,7 +189,7 @@ def formel_row(m, words, restored, ctx, gi, counts, beta):
     d2 = dict(words)
     q = []
     if items:
-        q = formel.rerank_probs(counts.features(items, ctx, gi), beta)
+        q = formel.rerank_probs(formel.extract_features(counts, items, ctx, gi, feats, signum), beta)
         s = sum(p for _, p in items)
         for (w, _), qi in zip(items, q, strict=False):
             d2[w] = float(qi) * s
@@ -222,13 +223,15 @@ def main(argv=None):
     ap.add_argument("--name_cands", type=int, default=0, help="namn ur namnled som passar de bevarade runorna (egen kvot)")
     ap.add_argument("--separate", action="store_true", help="fyll varje följd av förlorade runor för sig (som före 2026-10-16)")
     ap.add_argument("--countries", default="sv", help="länderna vars inskrifter söks igenom: sv, dk, no (kommaseparerat)")
-    ap.add_argument("--formel", default=None, choices=["pos", "agree", "both"],
-                    help="formelmodellen: omrangordning av de tio bästa orden i varje lucka (av som standard; textmodel-25-kandidat, "
-                         "analysplaner/2026-11-28-formelmodellen-tm25.md); fälten *_formel läggs till, de andra är desamma")
+    from src import runlm_formel as formel
+    ap.add_argument("--formel", default=None, choices=sorted(formel.FEATURES),
+                    help="formelmodellen: omrangordning av de tio bästa orden i varje lucka (av som standard); "
+                         "fälten *_formel läggs till, de andra är desamma")
     ap.add_argument("--formel_l2", type=float, default=1.0, help="formelmodellen: L2-straffet λ")
     ap.add_argument("--formel_groups", type=int, default=4, help="formelmodellen: grupper av träningsstenar med simulerade luckor")
     ap.add_argument("--formel_sim", type=int, default=40, help="formelmodellen: stenar per grupp")
     ap.add_argument("--formel_cache", default=None, help="formelmodellen: fil för delens simulerade luckor (finns den används den)")
+    ap.add_argument("--tm26_fixes", action="store_true", help="textmodel-26: ren lemma_of + fixade kandidatkontexter")
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
     wanted = set().union(*(COUNTRIES[c.strip()] for c in args.countries.split(",")))
@@ -257,7 +260,7 @@ def main(argv=None):
         if args.formel:
             formel_meta[k], fcounts, fbeta = formel_fold(args, k, test)
         m = Model([r for r in V if r["signum"] not in test], edda_tokens=ET, aligned=True, lam_name=args.lam_name, lam_class=args.lam_class, tolerance=args.tolerance,
-                  lam_doc=args.lam_doc, area_lm=args.area_lm)
+                  lam_doc=args.lam_doc, area_lm=args.area_lm, clean_lemma=args.tm26_fixes)
         for st in sorted(test):
             xs = by_stone[st]
             r = xs[0][0]
@@ -284,7 +287,7 @@ def main(argv=None):
                     use_doc=args.lam_doc > 0, char_fills=args.char_fills, context_cands=args.context_cands,
                     n_cands=args.n_cands, by_word=args.by_word, area=context(r)[3] if args.area_lm else None,
                     site=(float(r["lat"]), float(r["lon"])) if (args.near and r.get("lat") is not None) else None,
-                    near_km=args.near_km, lam_near=args.near, div_rate=dr, name_cands=args.name_cands)
+                    near_km=args.near_km, lam_near=args.near, div_rate=dr, name_cands=args.name_cands, fix_cands=args.tm26_fixes)
                 if not combos:
                     continue
                 best = dict(zip(gaps, combos[0][0], strict=False))
@@ -317,7 +320,8 @@ def main(argv=None):
                     if args.formel:
                         at = sum(len(x.replace("?", "")) for x in fl[:gi]) + len(fl[gi][:g0].replace("?", ""))
                         ix = next((i_ for i_, (a_, b_, _, _) in enumerate(path_) if a_ <= at < b_), None)
-                        rows[-1].update(formel_row(m, words, restored, fctx if ix is not None else [], ix or 0, fcounts, fbeta))
+                        rows[-1].update(formel_row(m, words, restored, fctx if ix is not None else [], ix or 0, fcounts, fbeta,
+                                                   feats=args.formel, signum=st))
         print(f"del {k + 1} klar efter {time.time() - t0:.0f} s; {len(rows)} luckor", flush=True)
 
     val = [x for x in rows if x["status"] == "återställt"]
