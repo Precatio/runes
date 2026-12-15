@@ -42,7 +42,11 @@ def _root(root: str | None) -> str:
 
 def _scan(path: str) -> tuple[float, int]:
     """The newest change anywhere in a folder (its own, its subfolders' and its files' mtimes) and its size in bytes."""
-    newest, size = os.path.getmtime(path), 0
+    try:
+        newest = os.path.getmtime(path)
+    except OSError:
+        newest = 0.0
+    size = 0
     for d, dirs, files in os.walk(path):
         for is_file, names in ((False, dirs), (True, files)):
             for name in names:
@@ -127,8 +131,17 @@ def due(root: str | None = None, now: float | None = None) -> bool:
         return True
 
 
+def _write_mark(root: str, mark: dict) -> None:
+    os.makedirs(root, exist_ok=True)
+    p = os.path.join(root, MARK)
+    tmp = f"{p}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(mark, fh)
+    os.replace(tmp, p)
+
+
 def set_hold(on: bool, root: str | None = None) -> dict:
-    """Pausar (on=True) eller släpper städningen; tiden för den senaste städningen behålls."""
+    """Pausar (on=True) eller släpper städningen; vid släpp nollställs senaste städtid så nästa start städar."""
     root = _root(root)
     mark = _mark(root) or {}
     if on:
@@ -137,9 +150,7 @@ def set_hold(on: bool, root: str | None = None) -> dict:
         mark.pop("hold", None)
         mark["note"] = "released by the owner: prunes at most once a day from the next server start"
         mark["at"] = 0  # the next server start prunes (after R_CACHE_PRUNE_DELAY)
-    os.makedirs(root, exist_ok=True)
-    with open(os.path.join(root, MARK), "w", encoding="utf-8") as fh:
-        json.dump(mark, fh)
+    _write_mark(root, mark)
     return mark
 
 
@@ -150,9 +161,9 @@ def prune_daily(current_fp: str, root: str | None = None) -> dict | None:
         return None
     out = prune(current_fp, root, dry_run=False)
     try:
-        with open(os.path.join(root, MARK), "w", encoding="utf-8") as fh:
-            json.dump({"at": time.time(), "current": current_fp, "removed": out.get("removed", 0),
-                       "bytes": out["bytes"]}, fh)
+        if not held(root):  # never clobber a concurrent --hold
+            _write_mark(root, {"at": time.time(), "current": current_fp, "removed": out.get("removed", 0),
+                               "bytes": out["bytes"]})
     except OSError:
         pass
     return out

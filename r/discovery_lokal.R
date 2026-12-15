@@ -38,27 +38,38 @@ expected <- function(x, f) {
   fitted(m)
 }
 llr <- function(O, E, N) {
-  r <- O * log(O / E) + (N - O) * log((N - O) / (N - E))
-  r[!is.finite(r) | O <= E] <- 0
+  t1 <- ifelse(O > 0 & E > 0, O * log(O / E), 0)
+  t2 <- ifelse(N > O & N > E, (N - O) * log((N - O) / (N - E)), 0)
+  r <- t1 + t2
+  r[!is.finite(r) | O <= E | E <= 0 | E >= N] <- 0
   r
+}
+row_cumsum <- function(M) {
+  if (ncol(M) > 1L) for (j in 2L:ncol(M)) M[, j] <- M[, j - 1L] + M[, j]
+  M
 }
 scan_feature <- function(x, f) {
   x <- x[!is.na(x[[f]]), ]
   yv <- x[[f]]
   if (sum(yv == 1) < MIN_N || sum(yv == 0) < MIN_N) return(NULL)
   p <- expected(x, f)
+  sum_p <- sum(p)
   n <- nrow(x); kmax <- max(KMIN, floor(UB * n))
   D <- as.matrix(dist(cbind(x$x, x$y)))
   nb <- t(apply(D, 1, order))[, 1:kmax, drop = FALSE]
   rad <- t(sapply(seq_len(n), function(i) D[i, nb[i, ]]))
   ok <- rad <= RMAX; ok[, seq_len(KMIN - 1)] <- FALSE
+  E_base <- row_cumsum(matrix(p[nb], n))
   stat <- function(yy) {
     N <- sum(yy)
-    O <- t(apply(matrix(yy[nb], n), 1, cumsum)); E <- t(apply(matrix(p[nb], n), 1, cumsum))
+    if (N <= 0 || sum_p <= 0) return(list(L = matrix(0, n, kmax), O = matrix(0, n, kmax), E = E_base))
+    O <- row_cumsum(matrix(yy[nb], n))
+    E <- E_base * (N / sum_p)
     L <- llr(O, E, N); L[!ok] <- 0
     list(L = L, O = O, E = E)
   }
   s <- stat(yv)
+  if (!any(ok) || max(s$L) <= 0) return(NULL)
   best <- which(s$L == max(s$L), arr.ind = TRUE)[1, ]
   sims <- replicate(NSIM_A, max(stat(rbinom(n, 1, p))$L))
   i <- best[1]; k <- best[2]

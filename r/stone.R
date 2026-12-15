@@ -150,9 +150,34 @@ if (has("clusters_model.rds")) {
     res$cluster <- list(included = FALSE, note = sprintf("Stenen har färre än %d bestämbara drag och ingick inte i klustringen.",
                                                          cj$min_features))
   } else {
-    D <- as.matrix(daisy(C$X, metric = "gower", type = C$types))[idx, ]
+    gower_row <- function(X, idx, types) {
+      symm <- if (!is.null(types$symm)) types$symm else character(0)
+      asymm <- if (!is.null(types$asymm)) types$asymm else character(0)
+      num <- numeric(nrow(X)); den <- numeric(nrow(X))
+      for (cn in names(X)) {
+        v <- X[[cn]]; x0 <- v[idx]
+        if (is.na(x0)) next
+        ok <- !is.na(v)
+        if (cn %in% asymm) {
+          ok <- ok & (x0 != 0 | v != 0)
+          num[ok] <- num[ok] + (v[ok] != x0)
+          den[ok] <- den[ok] + 1
+        } else if (cn %in% symm || is.factor(v) || is.character(v) || is.logical(v)) {
+          num[ok] <- num[ok] + (v[ok] != x0)
+          den[ok] <- den[ok] + 1
+        } else {
+          rg <- diff(range(v, na.rm = TRUE))
+          if (is.finite(rg) && rg > 0) {
+            num[ok] <- num[ok] + abs(v[ok] - x0) / rg
+            den[ok] <- den[ok] + 1
+          }
+        }
+      }
+      ifelse(den > 0, num / den, NA_real_)
+    }
+    D <- gower_row(C$X, idx, C$types)
     D[idx] <- NA
-    o <- order(D)[1:10]
+    o <- head(order(D, na.last = NA), 10)
     cs <- read.csv(file.path(cdir, "clusters_stones.csv"), encoding = "UTF-8")
     me <- cs[cs$signum == signum, ]
     prof <- cj$clusters[[me$cluster]]

@@ -62,11 +62,11 @@ community_assoc <- list(assoc("province"), assoc("period"))
 
 # ---- kinship ----------------------------------------------------------------------------------------------------
 KIN <- list(
-  "fader" = "\\bfaður\\b|\\bfoður\\b", "moder" = "\\bmoður\\b|\\bmøður\\b", "son" = "\\bsun\\b|\\bsyni\\b|\\bsyniR\\b|\\bsona\\b",
+  "fader" = "\\bfaður\\b|\\bfoður\\b", "moder" = "\\bmoður\\b|\\bmøður\\b", "son" = "\\bsun\\b|\\bsyni\\b|\\bsynir\\b|\\bsona\\b",
   "dotter" = "\\bdottur\\b|\\bdøtr", "broder" = "\\bbroður\\b|\\bbrøðr", "syster" = "\\bsystur\\b",
   "hustru" = "\\bkonu\\b|\\bkona\\b", "make" = "\\bbonda\\b|\\bbondi\\b|\\bver\\b", "fosterson/fosterfar" = "\\bfostra|\\bfostr",
   "farbror/morbror" = "\\bfaðurbroður|\\bmoðurbroður|\\bfaðurbrøðr", "svåger/måg" = "\\bmag\\b|\\bmagi\\b|\\bmaga\\b",
-  "partner/kamrat" = "\\bfelaga\\b|\\bfelagi\\b|\\bhæimþega|\\bdrængR?\\b"
+  "partner/kamrat" = "\\bfelaga\\b|\\bfelagi\\b|\\bhæimþega|\\bdrængr?\\b"
 )
 low <- str_to_lower(d$normalization)
 K <- sapply(KIN, function(rx) str_detect(low, rx))

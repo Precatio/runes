@@ -174,16 +174,18 @@ ablation <- lapply(evals, function(e) list(features = e$name, accuracy = r3(e$ac
                                            log_loss = r3(e$log_loss), brier = r3(e$brier)))
 
 # The same evaluation with whole parishes and districts held out: does the model generalise to a new place?
+Eg <- NULL
 grouped <- lapply(GROUPINGS, function(level) {
   ev <- lapply(names(SETS), function(n) evaluate(n, level))
+  if (identical(level, "parish")) Eg <<- ev[[match("Alla", names(SETS))]]
   list(level = level, n_groups = length(unique(group_key(level))),
        ablation = lapply(ev, function(e) list(features = e$name, accuracy = r3(e$accuracy), top3 = r3(e$top3),
                                               log_loss = r3(e$log_loss), brier = r3(e$brier))))
 })
 
-# The full model with whole parishes held out: the probabilities that "någon annan" and the calibration are judged on
-# (the stratified ones are too sure, analysplaner/2026-11-04-attribuering-provad.md, question 5)
-Eg <- evaluate("Alla", "parish")
+# The full model with whole parishes held out (reused from grouped above, avoiding 15 redundant RF fits):
+# the probabilities that "någon annan" and the calibration are judged on (analysplaner/2026-11-04-attribuering-provad.md)
+if (is.null(Eg)) Eg <- evaluate("Alla", "parish")
 ece_of <- function(P, truth) {
   pm <- apply(P, 1, max); ok <- apply(P, 1, which.max) == truth
   b <- cut(pm, seq(0, 1, 0.1), include.lowest = TRUE)

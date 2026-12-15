@@ -130,8 +130,8 @@ cells <- X[, sig$drag, drop = FALSE]
 write_json(list(ristare = who, grannar_km = NEAR_KM, period = c(y0, y1), profil = mode, n_signerade = n_signed,
                 n = as.list(table(grp$set)), granser = list(karna = cut_core, spann = unname(cut_span),
                                                          grannar_p90 = unname(cut_out)),
-                drag = pr, signatur = sig$drag, stenar = grp,
-                celler = lapply(seq_len(nrow(grp)), function(i) unname(unlist(cells[i, ])))),
+                drag = pr, signatur = I(sig$drag), stenar = grp,
+                celler = lapply(seq_len(nrow(grp)), function(i) I(unname(unlist(cells[i, ]))))),
            out, auto_unbox = TRUE, digits = 4, na = "null", pretty = FALSE)
 cat(who, ": ", paste(names(table(grp$set)), table(grp$set), collapse = ", "), "; signaturdrag ", nrow(sig), "\n", sep = "")
 print(sig[order(-abs(sig$lor)), c("drag", "k_ristare", "n_ristare", "k_grannar", "n_grannar", "lor", "p")])

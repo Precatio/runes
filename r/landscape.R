@@ -101,7 +101,7 @@ shore_then_km <- dist_to(water_then)
 vwin <- crop(dem, ext(sx - VIEW_KM * 1000, sx + VIEW_KM * 1000, sy - VIEW_KM * 1000, sy + VIEW_KM * 1000))
 vs <- viewshed(vwin, c(sx, sy), observer = 2, target = 1.6, curvcoef = 6/7)
 cell_km2 <- prod(res(vwin)) / 1e6
-dxy <- crds(vwin)
+dxy <- crds(vwin, na.rm = FALSE)
 dd_ <- sqrt((dxy[, 1] - sx)^2 + (dxy[, 2] - sy)^2)
 vv <- values(vs)[, 1]
 within <- function(km) dd_ <= km * 1000
@@ -121,7 +121,7 @@ land_pts <- spatSample(crop(water_then, ext(sx - 3000, sx + 3000, sy - 3000, sy 
 land_pts <- land_pts[land_pts[, 3] == 1, 1:2, drop = FALSE]
 rand_view <- if (nrow(land_pts)) sapply(seq_len(min(40, nrow(land_pts))), function(i) {
   v <- viewshed(vwin, unlist(land_pts[i, ]), observer = 2, target = 1.6, curvcoef = 6/7)
-  c2 <- crds(v); d2 <- sqrt((c2[, 1] - land_pts[i, 1])^2 + (c2[, 2] - land_pts[i, 2])^2)
+  c2 <- crds(v, na.rm = FALSE); d2 <- sqrt((c2[, 1] - land_pts[i, 1])^2 + (c2[, 2] - land_pts[i, 2])^2)
   mean(values(v)[d2 <= 2000, 1] == 1, na.rm = TRUE)
 }) else numeric(0)
 view$random_share_2km_median <- if (length(rand_view)) r3(median(rand_view)) else NA

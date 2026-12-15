@@ -34,7 +34,7 @@ cand$near_km <- vapply(seq_len(nrow(cand)), function(i) min(sqrt((M$train_xy[, 1
 cand <- cand[cand$near_km <= NEAR_KM, ]
 P <- as.matrix(predict(M$final, prep_frame(cand, M$cols), type = "prob"))
 colnames(P) <- sub("^\\.pred_", "", colnames(P))
-Q <- P^A_CAL; Q <- Q / rowSums(Q)
+Q <- P^A_CAL; Q <- Q / pmax(rowSums(Q), 1e-300)
 o1 <- max.col(Q, ties.method = "first")
 o2 <- apply(Q, 1, function(r) order(-r)[2])
 res <- data.frame(signum = cand$signum, province = cand$province, place = cand$place, parish = cand$parish,

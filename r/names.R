@@ -75,7 +75,7 @@ ok <- lengths(keys) > 0
 stn <- stn[ok, ]; keys <- keys[ok]
 uk <- sort(unique(unlist(keys)))
 S <- sparseMatrix(i = rep(seq_len(nrow(stn)), lengths(keys)), j = match(unlist(keys), uk), x = 1, dims = c(nrow(stn), length(uk)))
-xy <- cbind(stn$lon * 111.2 * cos(stn$lat * pi / 180), stn$lat * 111.2)
+xy <- sf::st_coordinates(sf::st_transform(sf::st_as_sf(stn, coords = c("lon", "lat"), crs = 4326), SWEREF)) / 1000
 pairs <- do.call(rbind, lapply(split(seq_len(nrow(stn)), stn$region), function(ix) {
   if (length(ix) < 2) return(NULL)
   cmb <- t(combn(ix, 2))
@@ -90,10 +90,17 @@ bands <- pairs %>% group_by(band) %>% summarise(pairs = n(), share = r3(mean(sh)
 base <- bands$share[bands$band == "20–50"]
 bands$ratio <- r3(bands$share / base)
 near_test <- function(rows) {
+  rows <- !is.na(rows) & rows
   pn <- pairs[pairs$band == "<1" & rows[pairs$i] & rows[pairs$j], ]
   if (nrow(pn) < 10) return(list(pairs = nrow(pn)))
   obs <- mean(pn$sh)
-  sims <- vapply(seq_len(NPERM), function(k) { o <- perm_within(stn$region); mean(shared(S[o, , drop = FALSE], pn$i, pn$j)) }, 0)
+  sub_idx <- which(rows)
+  sub_reg <- stn$region[sub_idx]
+  sims <- vapply(seq_len(NPERM), function(k) {
+    o <- seq_len(nrow(stn))
+    o[sub_idx] <- sub_idx[perm_within(sub_reg)]
+    mean(shared(S, o[pn$i], o[pn$j]))
+  }, 0)
   list(pairs = nrow(pn), share = r3(obs), expected = r3(mean(sims)), ratio = r3(obs / mean(sims)),
        p = signif((1 + sum(sims >= obs)) / (NPERM + 1), 3))
 }

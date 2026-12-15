@@ -59,12 +59,16 @@ model_check <- function(m, coords = NULL) {
     out <- list(uniformity_p = DHARMa::testUniformity(r, plot = FALSE)$p.value,
                 dispersion_p = DHARMa::testDispersion(r, plot = FALSE)$p.value)
     if (!is.null(coords)) {
+      na_act <- attr(model.frame(m), "na.action")
+      if (!is.null(na_act) && length(na_act)) coords <- coords[-as.integer(na_act), , drop = FALSE]
       # only stones with a place of their own (not moved); stones on the same spot (to the km) are pooled
-      sel <- !is.na(coords$xk) & !is.na(coords$yk) & coords$moved == 0
+      sel <- !is.na(coords$xk) & !is.na(coords$yk) & !is.na(coords$moved) & coords$moved == 0
       if (sum(sel) > 30) {
         g <- paste(round(coords$xk), round(coords$yk))
         rg <- DHARMa::recalculateResiduals(r, group = g, sel = sel)
         first <- which(sel)[!duplicated(g[sel])]
+        ord <- match(levels(droplevels(factor(g[sel]))), g[first])
+        first <- first[ord]
         out$spatial_p <- DHARMa::testSpatialAutocorrelation(rg, x = coords$xk[first], y = coords$yk[first], plot = FALSE)$p.value
       }
     }
@@ -99,9 +103,11 @@ parish <- if (!"parish" %in% names(d)) list(skipped = "socken saknas") else safe
 })
 
 place <- if (kind == "landskap") list(skipped = "landskap") else safe({
-  dd <- d[!is.na(d$xk) & !is.na(d$yk) & d$moved == 0, ]
+  dd <- d[!is.na(d$xk) & !is.na(d$yk) & !is.na(d$moved) & d$moved == 0, ]
   dd$epoch <- droplevels(dd$epoch)
-  terms <- c("x", if (kind != "tid" && nlevels(dd$epoch) > 1) "epoch", "s(xk, yk, k = 60)")
+  n_uniq <- nrow(unique(dd[, c("xk", "yk"), drop = FALSE]))
+  k_sp <- min(60L, max(5L, as.integer(floor(n_uniq / 3))))
+  terms <- c("x", if (kind != "tid" && nlevels(dd$epoch) > 1) "epoch", sprintf("s(xk, yk, k = %d)", k_sp))
   m <- gam(reformulate(terms, "y"), data = dd, family = binomial, method = "REML")
   pt <- summary(m)$p.table
   st <- summary(m)$s.table

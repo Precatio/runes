@@ -7,7 +7,8 @@ pk <- c("jsonlite", "dplyr", "tidyr", "stringr", "ggplot2", "ragg", "sf", "leafl
         # 2026-10-27: model checks and plain-words effects (DHARMa, with mgcViz for mgcv models; marginaleffects), shape analysis of runes and groove
         # profiles (geomorph: landmarks and curves; Momocs is archived on CRAN and not available for R 4.6), stylometry
         # (stylo), point patterns and spatial models (spatstat, spaMM, glmmTMB)
-        "marginaleffects", "DHARMa", "mgcViz", "geomorph", "stylo", "spatstat", "spaMM", "glmmTMB")
+        "marginaleffects", "DHARMa", "mgcViz", "geomorph", "stylo", "spatstat", "spaMM", "glmmTMB",
+        "lme4", "sandwich", "quanteda", "topicmodels")
 miss <- pk[!vapply(pk, requireNamespace, logical(1), quietly = TRUE)]
 if (length(miss)) {
   message("Installerar: ", paste(miss, collapse = ", "))

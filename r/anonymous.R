@@ -130,7 +130,7 @@ stab <- if (length(groups)) {
 # threshold is recalibrated on known carvers without them, the groups are formed again, and each group's best match is
 # reported (Jaccard); the validation is repeated too.
 TIME_DEP <- intersect(c("style_short", "cross", "trait_stungna", "trait_stungen_e", "trait_stungen_y", "trait_stungen_g",
-                        "trait_bon", "trait_sjal", "trait_o_runa", "trait_signatur", "formula_bon"), HAND)
+                        "trait_bon", "trait_sjal", "trait_o_runa", "trait_signatur", "formula_prayer", "formula_signature"), HAND)
 G_hand <- G; THRESH_hand <- THRESH
 Xn <- X[, setdiff(HAND, TIME_DEP), drop = FALSE]
 G <- as.matrix(daisy(Xn, metric = "gower"))

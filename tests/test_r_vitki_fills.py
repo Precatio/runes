@@ -54,7 +54,8 @@ x <- with_vitki_fills(d, f, "words")
 stopifnot(x$normalization[1] == '... ok Gunnarr "Halfdan', x$vitki_filled[1] == 1, is.na(x$normalization[2]))
 y <- with_vitki_fills(x, f, "words")                      # already there: not added twice
 stopifnot(y$vitki_filled[1] == 0)
-for (m in c("names", "text", "messages", "dialect", "attribution", "anonymous", "network"))
+for (m in c("names", "text", "messages", "dialect", "attribution", "anonymous", "network",
+            "attribution.R", "r/attribution.R", "Attribution", NA_character_, "", "   "))
   stopifnot(inherits(tryCatch(with_vitki_fills(d, f, m), error = function(e) e), "error"))
 cat("ok")
 ''', encoding="utf-8")

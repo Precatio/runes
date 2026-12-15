@@ -24,17 +24,25 @@ cand <- cand[cand$near_km <= NEAR_KM, ]
 P <- probs_for(m, cand, cols, lv)
 dens <- sapply(lv, function(cn) {
   s <- tx[tx$carver == cn, ]
-  vapply(seq_len(nrow(cand)), function(i) mean(exp(-((s$x_km - cand$x_km[i])^2 + (s$y_km - cand$y_km[i])^2) / (2 * BW_KM^2))) / (2 * pi * BW_KM^2) + 1e-9, 0)
+  vapply(seq_len(nrow(cand)), function(i) {
+    if (!nrow(s)) return(NA_real_)
+    mean(exp(-((s$x_km - cand$x_km[i])^2 + (s$y_km - cand$y_km[i])^2) / (2 * BW_KM^2))) / (2 * pi * BW_KM^2) + 1e-9
+  }, 0)
 })
+dens <- matrix(dens, nrow = nrow(cand), dimnames = list(NULL, lv))
+for (i in seq_len(nrow(dens))) {
+  na_i <- is.na(dens[i, ])
+  if (any(na_i)) dens[i, na_i] <- if (all(na_i)) 1 else median(dens[i, !na_i])
+}
 tid <- sapply(lv, function(cn) {
   s <- train[train$carver == cn & !is.na(train$style_from), ]
   vapply(seq_len(nrow(cand)), function(i) {
-    if (is.na(cand$style_from[i]) || !nrow(s)) return(1)
+    if (is.na(cand$style_from[i]) || !nrow(s)) return(0.5)
     (sum(s$style_to >= cand$style_from[i] & s$style_from <= cand$style_to[i]) + 0.5) / (nrow(s) + 1)
   }, 0)
 })
 Q <- P * dens^W * tid^W; Q <- Q / pmax(rowSums(Q), 1e-300)
-Q <- Q^A; Q <- Q / rowSums(Q)
+Q <- Q^A; Q <- Q / pmax(rowSums(Q), 1e-300)
 o1 <- max.col(Q, ties.method = "first"); o2 <- apply(Q, 1, function(r) order(-r)[2])
 res <- data.frame(signum = cand$signum, place = cand$place, parish = cand$parish, lat = cand$lat, lon = cand$lon,
                   style = cand$style, near_km = round(cand$near_km, 1),

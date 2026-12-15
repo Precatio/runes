@@ -48,7 +48,7 @@ REQUIRED_PACKAGES = ("jsonlite", "dplyr", "tidyr", "stringr", "ggplot2", "sf", "
                      "tidytext", "cluster", "FactoMineR", "factoextra", "tidymodels", "ranger", "ragg",
                      "ca", "stringdist", "igraph", "tidygraph", "ggraph", "terra", "gdistance", "raster", "png", "mgcv",
                      # textanalysens specialister (2026-10-19, för Edda-/stilometrispåret; topicmodels kräver GSL)
-                     "stylo", "quanteda", "topicmodels")
+                     "stylo", "quanteda", "topicmodels", "lme4", "sandwich")
 
 # Natural Earth 1:10 milj. (public domain): kustlinje, sjöar och vattendrag, med de europeiska tilläggen
 WATER_LAYERS = {
@@ -461,7 +461,8 @@ def fingerprint(data: bytes) -> str:
     """Korpusens version: data och korpusmodulernas skript (inte sten- och landskapsskripten)."""
     scripts = ["common.R"] + [f"{m}.R" for m in MODULES]
     return hashlib.sha256(data + _scripts_hash(scripts).encode() + _remains_hash().encode()
-                          + _messages_hash().encode() + _people_hash().encode()).hexdigest()[:16]
+                          + _messages_hash().encode() + _people_hash().encode()
+                          + _names_hash().encode() + _attribution_hash().encode()).hexdigest()[:16]
 
 
 # ---- water data ----------------------------------------------------------------------------
@@ -597,19 +598,19 @@ class CorpusJob:
         return st
 
     def start(self, fp: str, csv_data: bytes) -> bool:
-        if self.ready(fp) or self.state_of(fp).get("running"):
-            return False
-        d = self.directory(fp)
-        os.makedirs(d, exist_ok=True)
-        with open(os.path.join(d, "corpus.csv"), "wb") as fh:
-            fh.write(csv_data)
-        _write_state(d, running=True, module=None, error=None, done_modules=[], pid=None,
-                     started=datetime.now(timezone.utc).isoformat())
-        # posix_spawn in a session of its own (src/spawn.py): a fork of the server, with its gRPC and numpy threads, can
-        # crash before the job starts, and the job is to outlive restarts of the server
-        pid = spawn.detached([sys.executable, "-m", "src.r_bridge", fp], ROOT, os.path.join(d, "job.log"))
-        _write_state(d, pid=pid)
-        return True
+        with _start_lock:
+            if self.ready(fp) or self.state_of(fp).get("running"):
+                return False
+            d = self.directory(fp)
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, "corpus.csv"), "wb") as fh:
+                fh.write(csv_data)
+            # posix_spawn in a session of its own (src/spawn.py): a fork of the server, with its gRPC and numpy threads, can
+            # crash before the job starts, and the job is to outlive restarts of the server
+            pid = spawn.detached([sys.executable, "-m", "src.r_bridge", fp], ROOT, os.path.join(d, "job.log"))
+            _write_state(d, running=True, module=None, error=None, done_modules=[], pid=pid,
+                         started=datetime.now(timezone.utc).isoformat())
+            return True
 
 
 def _alive(pid) -> bool:
@@ -622,16 +623,20 @@ def _alive(pid) -> bool:
         return False
 
 
+_start_lock = threading.Lock()
+
+
 def _write_state(d: str, **kw):
     p = os.path.join(d, "state.json")
     st = {}
     if os.path.exists(p):
         try:
-            st = json.load(open(p, encoding="utf-8"))
-        except ValueError:
+            with open(p, encoding="utf-8") as fh:
+                st = json.load(fh)
+        except (OSError, ValueError):
             st = {}
     st.update(kw)
-    tmp = p + ".tmp"
+    tmp = f"{p}.{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(st, fh, ensure_ascii=False)
     os.replace(tmp, p)
@@ -860,7 +865,8 @@ def package(fp: str, signum: str | None = None, candidates: list[str] | None = N
         # Vitki's own fillings of lost runes (src/vitki_fills.py) beside the corpus, never in it: corpus.csv is Rundata's
         # text, and a confirmed filling must not change the corpus fingerprint (every R result would be recomputed)
         z.writestr("data/vitki_ifyllningar.csv", _fills_csv())
-        for inp in ("messages.csv", "people.csv"):  # inputs of messages.R and people.R, not only results
+        for inp in ("messages.csv", "people.csv", "attribution_v2.csv",
+                    "names_pairs.csv", "names_stones.csv", "names_family.csv", "names_display.json"):
             if os.path.exists(os.path.join(d, inp)):
                 z.write(os.path.join(d, inp), f"data/{inp}")
         from src import pattern_map, places  # the figures' labels (hotspots.R, remains.R), as run_corpus gives them
@@ -890,11 +896,14 @@ def _rerun_script(signum: str | None, candidates: list[str]) -> str:
         "# Kör om analyserna från projektets rotmapp i paketet: Rscript KOR_OM.R",
         "# Paketen installeras med: Rscript r/install.R",
         'dir.create("om", showWarnings = FALSE)',
+        'if (file.exists("data/attribution_v2.csv")) file.copy("data/attribution_v2.csv", file.path("om", "attribution_v2.csv"), overwrite = TRUE)',
         'opt <- function(f) if (file.exists(f)) normalizePath(f) else NULL',
         'lab <- if (file.exists("data/etiketter.json")) jsonlite::fromJSON("data/etiketter.json", simplifyVector = FALSE) else list()',
         'params <- list(corpus = normalizePath("data/corpus.csv"), corpus_dir = normalizePath("om"),',
         '               water_dir = if (dir.exists("naturalearth")) normalizePath("naturalearth") else NULL, seed = 2026,',
         '               messages = opt("data/messages.csv"), people = opt("data/people.csv"), remains = opt("data/lamningar.csv"),',
+        '               names_pairs = opt("data/names_pairs.csv"), names_stones = opt("data/names_stones.csv"),',
+        '               names_family = opt("data/names_family.csv"), names_display = opt("data/names_display.json"),',
         '               cult_names = opt("data/kultnamn.csv"), places = opt("data/platser.csv"),',
         '               churches = opt("data/kyrkor.csv"), pattern_labels = lab$pattern_labels, kind_labels = lab$kind_labels,',
         '               vitki_fills = opt("data/vitki_ifyllningar.csv"))  # read only by with_vitki_fills() (r/vitki_fills.R)',
@@ -903,9 +912,10 @@ def _rerun_script(signum: str | None, candidates: list[str]) -> str:
         '  system2("Rscript", c("--vanilla", file.path("r", paste0(m, ".R")), p, "om"))',
     ]
     if signum:
-        cand = ", ".join(f'"{c}"' for c in candidates)
+        cand = ", ".join(json.dumps(c, ensure_ascii=False) for c in candidates)
+        sig_lit = json.dumps(signum, ensure_ascii=False)
         lines += [
-            f'sp <- list(corpus = params$corpus, corpus_dir = params$corpus_dir, signum = "{signum}",',
+            f'sp <- list(corpus = params$corpus, corpus_dir = params$corpus_dir, signum = {sig_lit},',
             f'           candidates = c({cand}), water_dir = params$water_dir)',
             'dir.create(file.path("om", "sten"), showWarnings = FALSE)',
             'p2 <- file.path("om", "sten", "params.json"); jsonlite::write_json(sp, p2, auto_unbox = TRUE, null = "null")',

@@ -16,19 +16,21 @@ VITKI_FILLS_FORBIDDEN <- c(
 read_vitki_fills <- function(path) {
   if (is.null(path) || !nzchar(path) || !file.exists(path)) stop("Vitkis ifyllningar saknas (data/vitki_ifyllningar.csv).")
   f <- read.csv(path, encoding = "UTF-8", stringsAsFactors = FALSE, na.strings = "", colClasses = "character")
-  f[f$status == "bekräftad" & !is.na(f$word) & nzchar(f$word), , drop = FALSE]  # förslag räknas aldrig
+  f[!is.na(f$status) & f$status == "bekräftad" & !is.na(f$word) & nzchar(f$word), , drop = FALSE]  # förslag räknas aldrig
 }
 
 # Lägger orden i de bekräftade ifyllningarna sist i stenens normalisering (namn med citattecken, som i Rundata).
 # Bara ord som stenen inte redan har läggs till, så att en lucka som Rundata redan fyllt med samma ord inte räknas två
 # gånger. Dragen (trait_*), kategorierna och mönstren är Rundatas och ändras inte. module: modulens namn, för spärren.
 with_vitki_fills <- function(d, fills, module) {
-  if (missing(module) || !nzchar(module)) stop("with_vitki_fills() kräver modulens namn.")
-  if (module %in% VITKI_FILLS_FORBIDDEN)
-    stop(sprintf("Vitkis ifyllningar får inte användas i %s.R: provet mäter det som modellen bygger ifyllningarna på.", module))
+  if (missing(module) || !is.character(module) || length(module) != 1L || is.na(module) || !nzchar(trimws(module)))
+    stop("with_vitki_fills() kräver modulens namn.")
+  mod_key <- sub("\\.r$", "", tolower(basename(trimws(module))))
+  if (mod_key %in% VITKI_FILLS_FORBIDDEN)
+    stop(sprintf("Vitkis ifyllningar får inte användas i %s.R: provet mäter det som modellen bygger ifyllningarna på.", mod_key))
   d$vitki_filled <- 0L
   norm <- ifelse(is.na(d$normalization), "", d$normalization)
-  low <- function(x) tolower(gsub('["\\[\\]()?]', "", x, perl = TRUE))
+  low <- function(x) tolower(gsub('[[:punct:]]', "", x, perl = TRUE))
   for (i in seq_len(nrow(fills))) {
     k <- match(fills$signum[i], d$signum)
     if (is.na(k)) next

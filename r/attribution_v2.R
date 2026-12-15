@@ -159,7 +159,13 @@ R3raw <- lapply(seq_along(SPL), function(k) {
   list(P = P, dens = matrix(dens, nrow = nrow(te)), tid = matrix(tid, nrow = nrow(te)))
 })
 combine <- function(w) lapply(R3raw, function(z) {
-  D <- z$dens; D[is.na(D)] <- 1; Tm <- z$tid; Tm[is.na(Tm)] <- 1
+  # Missing carver density/time gets a neutral prior on the same scale as observed values (never 1 vs 1/(2*pi*BW^2))
+  D <- z$dens
+  for (i in seq_len(nrow(D))) {
+    na_i <- is.na(D[i, ])
+    if (any(na_i)) D[i, na_i] <- if (all(na_i)) 1 else median(D[i, !na_i])
+  }
+  Tm <- z$tid; Tm[is.na(Tm)] <- 0.5
   Q <- z$P * D^w * Tm^w; Q <- Q / pmax(rowSums(Q), 1e-300); colnames(Q) <- lv; Q
 })
 grid_w <- seq(0, 2, 0.25)
@@ -183,9 +189,13 @@ pool2 <- pool %>% group_by(carver) %>% filter(n() >= 2) %>% ungroup()
 num_cols <- setdiff(pair_cols, nominal_all); nom_cols <- intersect(pair_cols, nominal_all)
 pair_X <- function(A, B) {          # A, B: frames med samma antal rader
   X <- list()
-  for (cn in num_cols) { a <- suppressWarnings(as.numeric(A[[cn]])); b <- suppressWarnings(as.numeric(B[[cn]])); v <- abs(a - b); v[is.na(v)] <- -1; X[[cn]] <- v }
+  for (cn in num_cols) {
+    a <- suppressWarnings(as.numeric(A[[cn]])); b <- suppressWarnings(as.numeric(B[[cn]]))
+    v <- abs(a - b); v[is.na(v)] <- 1e6  # strictly above valid diffs (>=0), never <0 ("exact match")
+    X[[cn]] <- v
+  }
   for (cn in nom_cols) { a <- as.character(A[[cn]]); b <- as.character(B[[cn]]); v <- ifelse(is.na(a) | is.na(b) | a == "okänd" | b == "okänd", 0.5, as.numeric(a == b)); X[[cn]] <- v }
-  dk <- sqrt((A$x_km - B$x_km)^2 + (A$y_km - B$y_km)^2); dk[is.na(dk)] <- -1; X$avstand_km <- dk
+  dk <- sqrt((A$x_km - B$x_km)^2 + (A$y_km - B$y_km)^2); dk[is.na(dk)] <- 1e4; X$avstand_km <- dk
   ov <- ifelse(is.na(A$style_from) | is.na(B$style_from), 0.5, as.numeric(A$style_to >= B$style_from & A$style_from <= B$style_to)); X$tid_overlapp <- ov
   as.data.frame(X)
 }

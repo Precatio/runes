@@ -116,7 +116,11 @@ VALUE_EN <- c(
   "ej kortkvist" = "no short-twig runes", "övriga" = "other", "okänd" = "unknown"
 )
 # A value in the figure's language
-trv <- function(x) if (identical(LANG, "en")) ifelse(!is.na(x) & x %in% names(VALUE_EN), VALUE_EN[x], x) else x
+trv <- function(x) {
+  if (!identical(LANG, "en")) return(x)
+  cx <- as.character(x)
+  ifelse(!is.na(cx) & cx %in% names(VALUE_EN), unname(VALUE_EN[cx]), cx)
+}
 trait_label <- function(col) if (identical(LANG, "en")) TRAIT_LABELS_EN[[col]] else TRAIT_LABELS[[col]]
 cat_label <- function(col) if (identical(LANG, "en")) CAT_LABELS_EN[[col]] else CAT_LABELS[[col]]
 
@@ -179,17 +183,26 @@ chisq_p <- function(tab, B = 2000) {
 # Justerat Rand-index (Hubert & Arabie 1985)
 adjusted_rand <- function(a, b) {
   tab <- table(a, b)
-  comb <- function(n) n * (n - 1) / 2
+  n <- sum(tab)
+  if (n < 2) return(NA_real_)
+  comb <- function(x) x * (x - 1) / 2
   s_ij <- sum(comb(tab)); s_a <- sum(comb(rowSums(tab))); s_b <- sum(comb(colSums(tab)))
-  expected <- s_a * s_b / comb(sum(tab))
-  (s_ij - expected) / ((s_a + s_b) / 2 - expected)
+  expected <- s_a * s_b / comb(n)
+  denom <- (s_a + s_b) / 2 - expected
+  if (denom == 0) return(if (s_ij == expected) 1 else 0)
+  (s_ij - expected) / denom
 }
 
 # Natural Earth-lager (vatten och land) beskurna till Sverige, i SWEREF 99 TM
 read_water <- function(dir) {
   if (is.null(dir) || !dir.exists(dir)) return(NULL)
   suppressPackageStartupMessages(library(sf))
-  sf_use_s2(FALSE)
+  old_s2 <- sf_use_s2(FALSE)
+  on.exit(suppressMessages(sf_use_s2(old_s2)), add = TRUE)
+  combine_sfc <- function(...) {
+    xs <- Filter(Negate(is.null), list(...))
+    if (!length(xs)) NULL else do.call(c, xs)
+  }
   box <- st_as_sfc(st_bbox(c(xmin = 9, ymin = 54.5, xmax = 25, ymax = 69.5), crs = st_crs(4326)))
   layer <- function(name) {
     f <- list.files(file.path(dir, name), pattern = "\\.shp$", full.names = TRUE)
@@ -212,12 +225,13 @@ read_water <- function(dir) {
     if (!length(out)) return(NULL)
     do.call(c, out)
   }
-  lakes <- c(layer("lakes"), layer("lakes_europe"))
-  lines <- c(as_lines(layer("coastline")), as_lines(lakes), as_lines(layer("rivers")), as_lines(layer("rivers_europe")))
+  coast <- layer("coastline")
+  lakes <- combine_sfc(layer("lakes"), layer("lakes_europe"))
+  lines <- combine_sfc(as_lines(coast), as_lines(lakes), as_lines(layer("rivers")), as_lines(layer("rivers_europe")))
   land <- layer("land")
   if (is.null(lines) || !length(lines)) return(NULL)
-  list(lines = st_union(lines), lakes = if (length(lakes)) st_union(lakes) else NULL,
-       land = if (!is.null(land)) st_union(land) else NULL, coast = layer("coastline"))
+  list(lines = st_union(lines), lakes = if (!is.null(lakes) && length(lakes)) st_union(lakes) else NULL,
+       land = if (!is.null(land)) st_union(land) else NULL, coast = coast)
 }
 
 WATER_NOTE <- paste(

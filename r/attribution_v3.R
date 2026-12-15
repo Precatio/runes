@@ -18,18 +18,23 @@ priors <- lapply(seq_along(SPL), function(k) {
   dens <- sapply(lv, function(cn) {
     s <- tr[tr$carver == cn & !is.na(tr$x_km), ]
     vapply(seq_len(nrow(te)), function(i) {
-      if (is.na(te$x_km[i]) || !nrow(s)) return(1)
+      if (is.na(te$x_km[i]) || !nrow(s)) return(NA_real_)
       mean(exp(-((s$x_km - te$x_km[i])^2 + (s$y_km - te$y_km[i])^2) / (2 * BW_KM^2))) / (2 * pi * BW_KM^2) + 1e-9
     }, 0)
   })
+  dens <- matrix(dens, nrow = nrow(te), dimnames = list(NULL, lv))
+  for (i in seq_len(nrow(dens))) {
+    na_i <- is.na(dens[i, ])
+    if (any(na_i)) dens[i, na_i] <- if (all(na_i)) 1 else median(dens[i, !na_i])
+  }
   tid <- sapply(lv, function(cn) {
     s <- tr[tr$carver == cn & !is.na(tr$style_from), ]
     vapply(seq_len(nrow(te)), function(i) {
-      if (is.na(te$style_from[i]) || !nrow(s)) return(1)
+      if (is.na(te$style_from[i]) || !nrow(s)) return(0.5)
       (sum(s$style_to >= te$style_from[i] & s$style_from <= te$style_to[i]) + 0.5) / (nrow(s) + 1)
     }, 0)
   })
-  list(dens = matrix(dens, nrow = nrow(te), dimnames = list(NULL, lv)), tid = matrix(tid, nrow = nrow(te), dimnames = list(NULL, lv)))
+  list(dens = dens, tid = matrix(tid, nrow = nrow(te), dimnames = list(NULL, lv)))
 })
 mats <- function(R) lapply(seq_along(SPL), function(k) { r <- R[R$fold == k, ]; r <- r[order(match(r$.row, SPL[[k]]$te)), ]
   M <- do.call(rbind, lapply(r$P, function(p) p[lv])); colnames(M) <- lv; M })

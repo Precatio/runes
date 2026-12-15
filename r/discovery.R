@@ -61,9 +61,9 @@ stage2 <- function(cand, H) {
     y <- x[!is.na(x[[a]]) & !is.na(x[[b]]), ]
     f <- as.formula(paste(b, "~", a, "+ province + period + lw + s(carver_f, bs = \"re\")"))
     fit <- tryCatch(suppressWarnings(gam(f, family = binomial, data = droplevels(y), method = "REML")), error = function(e) NULL)
-    if (is.null(fit)) return(data.frame(n = nrow(y), or2 = NA, p1 = NA))
+    if (is.null(fit)) return(data.frame(n2 = nrow(y), k_ab2 = NA_integer_, or2 = NA_real_, p1 = NA_real_))
     s <- summary(fit)$p.table
-    if (!a %in% rownames(s)) return(data.frame(n = nrow(y), or2 = NA, p1 = NA))
+    if (!a %in% rownames(s)) return(data.frame(n2 = nrow(y), k_ab2 = NA_integer_, or2 = NA_real_, p1 = NA_real_))
     z <- s[a, 3]
     p1 <- if (cand$or[i] > 1) pnorm(z, lower.tail = FALSE) else pnorm(z)  # ensidigt i steg 1:s riktning
     data.frame(n2 = nrow(y), k_ab2 = sum(y[[a]] == 1 & y[[b]] == 1), or2 = exp(s[a, 1]), p1 = p1)
@@ -76,7 +76,7 @@ stage2 <- function(cand, H) {
 }
 run <- function(disc, conf, tag) {
   s1 <- stage1(disc)
-  cand <- s1[s1$q < Q & (s1$or >= MIN_OR | s1$or <= 1 / MIN_OR), ]
+  cand <- s1[!is.na(s1$q) & s1$q < Q & !is.na(s1$or) & (s1$or >= MIN_OR | s1$or <= 1 / MIN_OR), ]
   cand <- head(cand[order(cand$q), ], MAX_CAND)
   cf <- file.path(out, paste0("kandidater_", tag, ".json"))
   write_json(cand, cf, digits = NA, pretty = TRUE)

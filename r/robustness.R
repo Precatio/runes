@@ -68,7 +68,8 @@ glm_rung <- function(dd, adjust) {
 # the degrees of freedom are the groups on the smaller side minus one: those groups carry the comparison.
 group_rung <- function(dd, adjust, gs) {
   if (!has_sw) return(list(skipped = "paketet sandwich saknas", n = nrow(dd)))
-  dd <- dd[!is.na(dd$sgroup), ]
+  dd <- dd[!is.na(dd$sgroup) & !is.na(dd$y) & !is.na(dd$x), ]
+  for (col in adjust) if (col %in% names(dd)) dd <- dd[!is.na(dd[[col]]), ]
   if (nrow(dd) < 20 || length(unique(dd$y)) < 2 || length(unique(dd$x)) < 2) return(list(skipped = "för få stenar", n = nrow(dd)))
   min_g <- if (is.null(gs$min_groups)) 5 else gs$min_groups
   G <- length(unique(dd$sgroup))
@@ -82,8 +83,8 @@ group_rung <- function(dd, adjust, gs) {
   if (!"x" %in% names(coef(m)) || is.na(coef(m)[["x"]])) return(c(list(error = "x saknas i modellen"), base))
   est <- coef(m)[["x"]]
   se_m <- sqrt(vcov(m)["x", "x"])
-  se_cl <- sqrt(sandwich::vcovCL(m, cluster = dd$sgroup, type = "HC1")["x", "x"])
-  se <- max(se_m, se_cl)
+  se_cl <- suppressWarnings(sqrt(sandwich::vcovCL(m, cluster = dd$sgroup, type = "HC1")["x", "x"]))
+  se <- max(se_m, se_cl, na.rm = TRUE)
   df <- side - 1
   c(list(or = exp(est), ci = exp(est + c(-1, 1) * qt(0.975, df) * se), p = 2 * pt(-abs(est / se), df),
          direction = sign(est), design_effect = (se / se_m)^2, df = df), base)
@@ -97,14 +98,18 @@ holds <- function(r, direction) {
 model_check <- function(m, dd) {
   if (!has_dh) return(NULL)
   tryCatch({
+    na_act <- attr(model.frame(m), "na.action")
+    if (!is.null(na_act) && length(na_act)) dd <- dd[-as.integer(na_act), , drop = FALSE]
     r <- DHARMa::simulateResiduals(m, n = 250, plot = FALSE)
     o <- list(uniformity_p = DHARMa::testUniformity(r, plot = FALSE)$p.value,
               dispersion_p = DHARMa::testDispersion(r, plot = FALSE)$p.value)
-    sel <- !is.na(dd$xk) & !is.na(dd$yk) & dd$moved == 0
+    sel <- !is.na(dd$xk) & !is.na(dd$yk) & !is.na(dd$moved) & dd$moved == 0
     if (sum(sel) > 30) {
       g <- paste(round(dd$xk), round(dd$yk))
       rg <- DHARMa::recalculateResiduals(r, group = g, sel = sel)
       first <- which(sel)[!duplicated(g[sel])]
+      ord <- match(levels(droplevels(factor(g[sel]))), g[first])
+      first <- first[ord]
       o$spatial_p <- DHARMa::testSpatialAutocorrelation(rg, x = dd$xk[first], y = dd$yk[first], plot = FALSE)$p.value
     }
     o$ok <- all(unlist(o) >= 0.05)

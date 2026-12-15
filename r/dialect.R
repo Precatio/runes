@@ -39,20 +39,24 @@ for (l in lemmas) {
 }
 nd <- length(districts)
 od_matrix <- function(df) {
-  M <- matrix(NA_real_, nd, nd, dimnames = list(districts, districts))
-  for (i in seq_len(nd)) for (j in seq_len(nd)) {
-    if (j < i) { M[i, j] <- M[j, i]; next }
-    vals <- c()
-    for (l in lemmas) {
-      a1 <- df[df$district == districts[i] & df$lemma == l, ]
-      b1 <- df[df$district == districts[j] & df$lemma == l, ]
-      if (!nrow(a1) || !nrow(b1)) next
-      fd <- form_dist[[l]]
-      ia <- match(a1$form, fd$forms); ib <- match(b1$form, fd$forms)
-      vals <- c(vals, sum(outer(a1$p, b1$p) * fd$D[ia, ib, drop = FALSE]))
-    }
-    M[i, j] <- if (length(vals) >= 3) mean(vals) else NA
+  S <- matrix(0, nd, nd, dimnames = list(districts, districts))
+  C <- matrix(0L, nd, nd, dimnames = list(districts, districts))
+  for (l in lemmas) {
+    sub <- df[df$lemma == l, , drop = FALSE]
+    if (!nrow(sub)) next
+    fd <- form_dist[[l]]
+    di <- match(sub$district, districts); fi <- match(sub$form, fd$forms)
+    ok_r <- !is.na(di) & !is.na(fi)
+    if (!any(ok_r)) next
+    P <- matrix(0, nd, length(fd$forms))
+    P[cbind(di[ok_r], fi[ok_r])] <- sub$p[ok_r]
+    pres <- rowSums(P) > 0
+    if (sum(pres) < 2) next
+    Pp <- P[pres, , drop = FALSE]
+    S[pres, pres] <- S[pres, pres] + (Pp %*% fd$D %*% t(Pp))
+    C[pres, pres] <- C[pres, pres] + 1L
   }
+  M <- ifelse(C >= 3L, S / C, NA_real_)
   diag(M) <- 0
   M
 }
@@ -74,22 +78,15 @@ mantel <- function(A, B, perm) {
   null <- replicate(perm, { o <- sample(nrow(A)); cor(A[o, o][lt], B[lt], method = "spearman") })
   list(r = obs, p = (1 + sum(null >= obs)) / (1 + perm))
 }
-# Keep districts with complete distance rows (enough shared lemmas)
-keep_d <- names(which(ok))
-if (length(keep_d) < nrow(OD)) {
-  sub <- OD[keep_d, keep_d]
-  while (any(is.na(sub))) {
-    worst <- names(which.max(rowSums(is.na(sub))))
-    keep_d <- setdiff(keep_d, worst); sub <- OD[keep_d, keep_d]
-  }
-}
+complete <- function(M, keep) { while (length(keep) > 3 && any(is.na(M[keep, keep]))) {
+  keep <- setdiff(keep, names(which.max(rowSums(is.na(M[keep, keep]))))) }; keep }
+# Keep districts with complete distance rows (enough shared lemmas), pruning the sparsest first
+keep_d <- complete(OD, rownames(OD))
 OD2 <- OD[keep_d, keep_d]; GD2 <- GD[keep_d, keep_d]
 mt <- mantel(OD2, GD2, PERM)
 
 # Checks on what the spatial pattern is: the Mantel test is known to be optimistic with spatially structured data, and
 # a pattern can come from one provincial border, from carvers' workshops or from districts with stones of different age.
-complete <- function(M, keep) { while (length(keep) > 3 && any(is.na(M[keep, keep]))) {
-  keep <- setdiff(keep, names(which.max(rowSums(is.na(M[keep, keep]))))) }; keep }
 prov_of <- setNames(cent$province, cent$district)
 within_prov <- lapply(c(U = "U", "Sö" = "Sö"), function(pv) {
   kd <- keep_d[prov_of[keep_d] == pv]

@@ -1111,7 +1111,7 @@ påståendet. Om tillbakadragandet ska omprövas är Viktors sak att avgöra, in
 - Grannparen i `r/names.R`, ett permutationsprov inom region.
 - De låsta studierna i `utdata/`. Enligt den stående regeln ska de ha ett gruppsteg i planen från början.
 
-## 2. Huggspårsmått (mätmetod `groove-6`)
+## 2. Huggspårsmått (mätmetod `groove-8`)
 
 Källkod: `src/slice_analysis.py`.
 
@@ -1188,6 +1188,26 @@ upplösning (`harmonize_mm`); båda sparas bland parametrarna.
   tabellens tillkomst, bdf58a1^, eftersom dagens kod delar upp längs slingan i båda lägena.) Själva tvärsnittsmätningen är oförändrad; det
   som ändras är runnumret och därmed runan som enhet (medel per runa, gränsen 10/20 runor), så korpusposter mätta med
   `groove-6` eller äldre bör göras om.
+
+* `groove-8` (2026-12-08): **lokal ytnormal, skärpt sprickfiltrering och utökade handmått.**
+  1. *Planjustering och lokal normal.* Den automatiska analysen använder nu referensytans lokala ytnormal (som
+     `auto_slice`) och `calculate_v_angle` rätar upp lutande ytor utifrån medelvärdet av ytterkanternas egna
+     lutningar (vilket bevarar höjdsprång från avflagningar men eliminerar systematiska lutningsfel i djup, vinkel
+     och asymmetri). Spårdjupet mäts mot spårkanternas korda vid apex, och bottenradien använder ett anpassat
+     bottenfönster med krav på positiv krökning.
+  2. *Runor kontra naturliga sprickor.* Inne i runslingor skrivs inte längre oregelbundna sprickor (ojämn bredd
+     eller krokig/sicksackande mittlinje ≥ 15 mm) och genomgående sprickor som skär in genom slingkanten över som
+     runor; föräldralösa snitt utan `rune_id` från `group_runes` avvisas, liksom snitt med fel vägglutning
+     (`¬(k₁ < 0 < k₂)`), avflagning/höjdsprång över kanten (`rim_step_ratio > 0,75`) eller orimlig bredd/djup.
+     Riktningsfältet i `rune_bands.band_field` sprids in i breda slingor utan singularitet.
+  3. *Handprofil och protokollföljsamhet.* Varje snitt får fyllnadsgrad (`fyllnadsgrad = Area/(bredd·djup)`),
+     breddkvot (`breddkvot_75_25 = w₇₅/w₂₅`) och riktad asymmetri (`asymmetri_riktad_deg`), och analysen redovisar
+     en stenvis `hand_profile` (inkl. stav/bistav-kontrast, djup-CV och huggrytm längs streck). `synthesis.stone_tests`
+     och medelvärdesberäkningen använder nu runan som enhet och de stabila måtten (PROTOCOL.md P6), och
+     `stats.attribute` stöder läckagefri bergartsresidualisering (`residualize_material=True`).
+  4. *Prestanda.* `O(N)` höjdfältsbygge (`np.maximum.at`), cachat djupbildsindex i `rune_bands`, vektoriserad
+     `trace_direction`, beskurna slingbitar i `staveless` och vektoriserade permutationstester. Gamla mätningar med
+     `groove-7` kan räknas om ur sparade råprofiler eller skanningar.
 
 *Andelar och modellkontroll (2026-10-27).* Båda kontrollerna i R ger också andelen med A när B finns och när det inte
 finns, med övrigt som i datan (marginaleffects; ristarmodellen för en typisk ristare), och en modellkontroll med
@@ -2226,6 +2246,21 @@ och anger för varje möjligt ord hur sannolikt det är, utan att använda någo
     *stæin/sten*, *ræisþi/resþi*). Verkliga kasusfel, mest namn i nominativ i stället för ackusativ, var omkring 19,
     drygt 1 procent av orden. En grammatikmodell kan därför vinna högst omkring en procentenhet; spår ur skanningarna
     väger tyngre (simulerat: hela ord 56 → 81 procent).
+
+* **Rättad lemmatisering, kandidatgenerering och formel-/kongruensomrankning (textmodel-26, plan a1b26e55, 2026-12-08):**
+  Två fel i `src/runlm.py` rättades (`clean_lemma=True`: `lemma_of` nycklas på `key(w)` med stavningsöverlapp ≥ 0,60
+  och maxdiameter `lev ≤ 2`, vilket upphävde en transitiv sammanslagning av 15 orelaterade ord som *stæin*, *sinn*,
+  *sun*, *svæin* under samma lemma; `fix_cands=True`: rättade nollpoäng vid sammansatta `§`-namn som granne, lade till
+  `p_after_name`, sammanhang i odelade grupper och mångfaldsbegränsning per lemma). Ovanpå detta infördes en
+  formel- och kongruensomrankare (`src/runlm_formel.py`, läge `v2_area`, `L2 = 3`, vald på veck 0; numerus-, modus-
+  och NP-kongruens, dubbelriktade icke-namn-ankare med `<NAME>`-klass och landskapsformler) med läckagefritt
+  skattade vikter per del i `data/runlm_calibration.json` (`formel`) och ny listkalibrering (`gap_list`). På
+  utvärderingsvecken 1–4 (1 118 luckor) klarade `textmodel-26` samtliga fyra låsta kriterier: +28/−17 (+11 netto,
+  `same_word` +10) mot `textmodel-19` och +31/−23 (+8 netto; verbens numerus 80 → 86/126, namn 73 → 76/227) mot
+  `textmodel-25`. Korsvaliderat med ny `gap_list`: maskerade luckor inne i ord 77,4 % (ECE 2,4 %), hela ord 60,2 %
+  (ECE 5,1 %), ≥ 95 % säkerhet 422/428 = 98,6 %; utgivarnas återställda luckor ≥ 95 %: 279/281 = 99,3 %;
+  dokumenterade luckor (`dok5`) 255/361 (70,6 %) med 163 svar ≥ 95 % och 2 fel (98,8 %; mot `textmodel-19`: 252 rätt,
+  158 ≥ 95 %, 2 fel). Rapport i `utdata/runlm_forfining/tm26/tm26_resultat.md`.
 
 * **Petersons namnlexikon nyinläst (textmodel-23, plan 321c3a6d, 2026-11-20): negativt.** Lexikonet lästes in på nytt
   (tesseract, 97,7 % av beläggen kontrollerade mot Rundata) och prövades som namn i namnmodellen på samma sätt som i
