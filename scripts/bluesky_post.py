@@ -76,6 +76,28 @@ def local_posting() -> bool:
     return posting_place() == "lokal" and os.environ.get("BLUESKY_LOCAL", "1") not in ("0", "false")
 
 
+def live_site_articles() -> dict[str, dict] | None:
+    """When BLUESKY_ARTICLES=site, returns {slug: post} from web/content/articles.json; otherwise None."""
+    if os.environ.get("BLUESKY_ARTICLES") != "site":
+        return None
+    try:
+        with open(SITE_ARTICLES, encoding="utf-8") as fh:
+            return {p["slug"]: p for p in json.load(fh).get("posts", []) if p.get("slug")}
+    except (OSError, ValueError):
+        return {}
+
+
+def item_ready(item: dict, live: dict[str, dict] | None) -> bool:
+    """Can this queue item be posted right now against the live site export? Prevents one delayed/unpublished
+    article from crashing the entire queue."""
+    if live is None or item.get("slug") == "/":
+        return True
+    post = live.get(item.get("slug"))
+    if not post:
+        return False
+    return (not item.get("en")) or bool(post.get("body_en"))
+
+
 def article(slug: str) -> dict:
     if os.environ.get("BLUESKY_ARTICLES") == "site":
         # The website's export holds only articles that have gone live, which is what a post may link to
@@ -237,17 +259,25 @@ def queue(post_due: bool):
     address is written back. The posting days and hour are decided by the caller (src/bluesky_queue.POST_DAYS/POST_HOUR)."""
     q = json.load(open(KO, encoding="utf-8"))
     today = dt.date.today().isoformat()
-    bad = []
+    live = live_site_articles()
+    bad, not_live = [], []
     for item in q["items"]:
         n = len(item["text"].strip() + ("\n\n" + " ".join(f"#{t}" for t in item.get("tags", [])) if item.get("tags") else ""))
         if n > LIMIT:   # one over-long post must not stop the whole queue (it did 2026-10-31 – 11-02)
             bad.append(item["slug"])
-        state = item.get("posted") or ("FÖR LÅNG – hoppas över" if n > LIMIT else "väntar" if item["date"] > today else "ska ut")
+        elif not item.get("posted") and not item.get("removed") and item["date"] <= today and not item_ready(item, live):
+            not_live.append(item["slug"])
+        state = (item.get("posted")
+                 or ("FÖR LÅNG – hoppas över" if n > LIMIT
+                     else "ej på webbplatsen ännu – hoppas över" if item["slug"] in not_live
+                     else "väntar" if item["date"] > today else "ska ut"))
         print(f"{item['date']} {item['slug'][:40]:40} {n:3}/{LIMIT}  {state}")
     if bad:
         print("Varning: för långa inlägg i kön (kortas av grundaren eller Claude):", ", ".join(bad), file=sys.stderr)
+    if not_live:
+        print("Varning: väntar på att artikeln ska publiceras på webbplatsen:", ", ".join(not_live), file=sys.stderr)
     from src.bluesky_queue import pick_due
-    item = pick_due(q["items"], today, lambda i: i["slug"] not in bad)  # today's post first, then the earliest due
+    item = pick_due(q["items"], today, lambda i: i["slug"] not in bad and item_ready(i, live))  # today's post first, then the earliest due
     if not post_due or not item:
         return
     post_item(q, item)

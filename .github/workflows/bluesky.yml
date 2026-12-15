@@ -16,7 +16,14 @@ on:
     - cron: "7 11 * * 2,5"
     - cron: "7 12 * * 2,5"
     - cron: "37 14 * * 2,5"
+    # Catch-up morning run (08:17 CET / 09:17 CEST) in case GitHub Actions delays Tue/Fri cron past midnight
+    - cron: "17 7 * * 3,6"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Posta ett inlägg ur kön även om det inte är tisdag eller fredag efter kl. 13"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -64,8 +71,9 @@ jobs:
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
           BLUESKY_ARTICLES: site
+          FORCE: ${{ inputs.force && '--force' || '' }}
           TZ: Europe/Stockholm
-        run: python scripts/ci_bluesky.py
+        run: python scripts/ci_bluesky.py $FORCE
       - name: Committa kön
         if: steps.post.outputs.changed == 'true'
         run: |

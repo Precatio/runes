@@ -57,10 +57,11 @@ def posted_today(items: list[dict], today: dt.date) -> bool:
     return False
 
 
-def due_item(items: list[dict], today: dt.date, limit: int) -> dict | None:
-    """The item to send today: one dated today first, otherwise the earliest unposted one whose date has come and that
-    fits (src/bluesky_queue.pick_due, as the local poster picks it)."""
-    return pick_due(items, today.isoformat(), lambda i: len(composed(i)) <= limit)
+def due_item(items: list[dict], today: dt.date, limit: int, live: dict[str, dict] | None = None) -> dict | None:
+    """The item to send today: one dated today first, otherwise the earliest unposted one whose date has come,
+    that fits the length limit and (when live is given) is already published on the website."""
+    from scripts.bluesky_post import item_ready
+    return pick_due(items, today.isoformat(), lambda i: len(composed(i)) <= limit and item_ready(i, live))
 
 
 def composed(item: dict) -> str:
@@ -68,7 +69,13 @@ def composed(item: dict) -> str:
     return text + ("\n\n" + " ".join(f"#{t}" for t in item["tags"]) if item.get("tags") else "")
 
 
-def decide(now: dt.datetime, q: dict, place: str, have_secrets: bool, limit: int = 300) -> tuple[str, dict | None]:
+# Catch-up window on the morning after a posting day (Wednesday/Saturday before noon Swedish time),
+# because GitHub Actions cron can slip 11–17 hours past midnight and would otherwise skip the whole day.
+CATCH_UP_UNTIL_HOUR = 12
+
+
+def decide(now: dt.datetime, q: dict, place: str, have_secrets: bool, limit: int = 300,
+           live: dict[str, dict] | None = None, force: bool = False) -> tuple[str, dict | None]:
     """What this run should do: ("post", item) or ("skip", None) with the reason first. Pure, for the tests."""
     if not have_secrets:
         return "Bluesky-postning i GitHub Actions är inte aktiverad: hemligheterna BLUESKY_HANDLE och " \
@@ -76,14 +83,22 @@ def decide(now: dt.datetime, q: dict, place: str, have_secrets: bool, limit: int
     if place != "ci":
         return "data/bluesky/postning.json säger att den lokala appen postar kön; GitHub Actions gör ingenting.", None
     local = now.astimezone(STOCKHOLM)
-    if not post_day(local.date()):
-        return f"Kön postas {POST_DAY_NAMES}; i dag är det inte dags.", None
-    if local.hour < HOUR:
-        return f"Klockan är {local:%H:%M} i Stockholm; kön postas från {HOUR}:00.", None
     items = q.get("items", [])
+    yesterday = local.date() - dt.timedelta(days=1)
+    missed_yesterday = (
+        not post_day(local.date())
+        and post_day(yesterday)
+        and local.hour < CATCH_UP_UNTIL_HOUR
+        and not posted_today(items, yesterday)
+    )
+    if not force:
+        if not post_day(local.date()) and not missed_yesterday:
+            return f"Kön postas {POST_DAY_NAMES}; i dag är det inte dags.", None
+        if post_day(local.date()) and local.hour < HOUR:
+            return f"Klockan är {local:%H:%M} i Stockholm; kön postas från {HOUR}:00.", None
     if posted_today(items, local.date()):
         return "Dagens inlägg ur kön har redan gått ut.", None
-    item = due_item(items, local.date(), limit)
+    item = due_item(items, local.date(), limit, live=live)
     if not item:
         return "Inget inlägg i kön är dags i dag.", None
     return "post", item
@@ -119,6 +134,7 @@ def already_on_bluesky(handle: str, text: str, today: dt.date) -> dict | None:
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     dry = "--dry-run" in argv
+    force = "--force" in argv
     os.environ["TZ"] = "Europe/Stockholm"  # bluesky_post.queue compares dates with date.today()
     time.tzset()
     os.environ.setdefault("BLUESKY_ARTICLES", "site")
@@ -127,7 +143,8 @@ def main(argv: list[str] | None = None) -> int:
     with open(bp.KO, encoding="utf-8") as fh:
         q = json.load(fh)
     now = dt.datetime.now(dt.timezone.utc)
-    what, item = decide(now, q, bp.posting_place(), bool(handle and pw), bp.LIMIT)
+    live = bp.live_site_articles()
+    what, item = decide(now, q, bp.posting_place(), bool(handle and pw), bp.LIMIT, live=live, force=force)
     if what != "post":
         print(f"::notice::{what}")
         _output(changed="false")
@@ -147,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Skulle posta {item['slug']} ({len(text)}/{bp.LIMIT}):\n{text}")
         _output(changed="false")
         return 0
-    bp.queue(True)
+    bp.post_item(q, item)
     _output(changed="true")
     return 0
 

@@ -235,6 +235,28 @@ def test_half_written_figures_are_never_committed(repo):
     assert site_export.check_git() is True or not site_export.enabled()
 
 
+def test_push_syncs_when_remote_advanced_with_unrelated_commit(repo, tmp_path):
+    from src import site_export
+    # Another actor (e.g. GitHub Actions bluesky.yml) pushes a commit to origin/main
+    other = tmp_path / "other"
+    _run(tmp_path, "clone", "-q", str(repo.remote), str(other))
+    for k, v in (("user.email", "ci@example.invalid"), ("user.name", "CI"), ("commit.gpgsign", "false")):
+        _run(other, "config", k, v)
+    (other / "data" / "bluesky").mkdir(parents=True)
+    (other / "data" / "bluesky" / "ko.json").write_text('{"posted": true}\n')
+    _run(other, "add", "data/bluesky/ko.json")
+    _run(other, "commit", "-q", "-m", "Bluesky: postat")
+    _run(other, "push", "-q", "origin", "main")
+    # Locally, there is an uncommitted edit in an unrelated file AND a new article export
+    (repo.work / "README").write_text("local uncommitted work\n")
+    _write_site(repo.work, '{"posts": [99]}\n')
+    out = site_export.push()
+    assert out["pushed"] is True, out
+    assert (repo.work / "README").read_text() == "local uncommitted work\n"
+    assert (repo.work / "data" / "bluesky" / "ko.json").read_text() == '{"posted": true}\n'
+    assert _run(repo.work, "rev-parse", "HEAD") == _run(repo.remote, "rev-parse", "main")
+
+
 # ---- 4. SameSiteWrites: the engine's own /docs page may write, its other pages may not---------------------------------------------------------
 
 @pytest.fixture

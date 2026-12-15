@@ -164,6 +164,38 @@ def test_bluesky_at_most_one_a_day_and_todays_article_first():
     assert cb.decide(EVENING, _queue(removed, {"date": "2026-11-12", "slug": "kept"}), "ci", True)[1]["slug"] == "kept"
 
 
+def test_bluesky_catches_up_next_morning_when_cron_slips_past_midnight():
+    # Friday 2026-12-11 missed because GitHub Actions cron ran Saturday 2026-12-12 05:06 CET (04:06 UTC)
+    sat_morning = dt.datetime(2026, 12, 12, 4, 6, tzinfo=UTC)
+    q = _queue({"date": "2026-12-11", "slug": "fri-post"})
+    assert cb.decide(sat_morning, q, "ci", True)[0] == "post"
+    # If Friday DID post, Saturday morning must not post a second time
+    posted_fri = {"date": "2026-12-11", "slug": "done", "posted": "https://bsky.app/x",
+                  "posted_at": "2026-12-11T12:15:00+00:00"}
+    assert cb.decide(sat_morning, _queue(posted_fri, {"date": "2026-12-10", "slug": "older"}), "ci", True)[1] is None
+    # Wednesday 00:27 CET (Tuesday 23:27 UTC) catches up a missed Tuesday
+    wed_early = dt.datetime(2026, 12, 8, 23, 27, tzinfo=UTC)
+    assert cb.decide(wed_early, _queue({"date": "2026-12-08", "slug": "tue-post"}), "ci", True)[0] == "post"
+    # Thursday morning (after Wednesday, not a posting day) never catches up without force
+    thu_morning = dt.datetime(2026, 12, 10, 7, 0, tzinfo=UTC)
+    q_thu = _queue({"date": "2026-12-10", "slug": "thu-due"})
+    assert cb.decide(thu_morning, q_thu, "ci", True)[1] is None
+    assert cb.decide(thu_morning, q_thu, "ci", True, force=True)[0] == "post"
+
+
+def test_bluesky_skips_unpublished_article_instead_of_crashing():
+    q = _queue(
+        {"date": "2026-11-10", "slug": "live-post", "en": True},
+        {"date": "2026-11-13", "slug": "not-on-site-yet", "en": True, "artikel": True},
+        {"date": "2026-11-13", "slug": "sv-only", "en": True, "artikel": True},
+    )
+    live = {"live-post": {"slug": "live-post", "body_en": "English"}, "sv-only": {"slug": "sv-only", "body_en": ""}}
+    what, item = cb.decide(EVENING, q, "ci", True, live=live)
+    assert what == "post" and item["slug"] == "live-post"
+    # If nothing due is live yet, skip cleanly instead of crashing
+    assert cb.decide(EVENING, _queue({"date": "2026-11-13", "slug": "missing", "en": True}), "ci", True, live=live)[1] is None
+
+
 def test_the_switch_file_and_the_local_thread(tmp_path, monkeypatch):
     switch = tmp_path / "postning.json"
     monkeypatch.setattr(bp, "SWITCH", str(switch))

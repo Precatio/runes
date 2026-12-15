@@ -342,10 +342,43 @@ def push() -> dict:
     return _push()
 
 
+def _sync_upstream() -> bool:
+    """Integrates new commits from upstream (e.g. GitHub Actions updating data/bluesky/ko.json) when a push is
+    rejected as non-fast-forward. Never touches files with uncommitted local edits; aborts cleanly on any conflict."""
+    if _step("fetch", "fetch", "--quiet").returncode:
+        return False
+    behind = _git("rev-list", "--count", "HEAD..@{u}")
+    if behind.returncode or not int((behind.stdout or "0").strip() or 0):
+        return False
+    remote_files = set((_git("diff", "--name-only", "HEAD..@{u}").stdout or "").splitlines())
+    dirty_tracked = set((_git("diff", "--name-only").stdout or "").splitlines()) | set(
+        (_git("diff", "--cached", "--name-only").stdout or "").splitlines()
+    )
+    if remote_files & dirty_tracked:
+        return False  # upstream touches a file being edited locally: never overwrite or stash it
+    clean_tracked = not (_git("status", "--porcelain", "--untracked-files=no").stdout or "").strip()
+    if clean_tracked:
+        r = _step("rebase", "rebase", "@{u}")
+        if not r.returncode:
+            return True
+        _git("rebase", "--abort")
+        return False
+    # Uncommitted edits exist in unrelated files: merge upstream in place without touching/stashing them
+    r = _step("merge", "merge", "--no-edit", "@{u}")
+    if not r.returncode:
+        return True
+    _git("merge", "--abort")
+    return False
+
+
 def _push() -> dict:
     total, site = _ahead(site_only=False), _ahead()
     others = max(0, total - site) if total is not None and site is not None else 0
     p = _step("push", "push", tries=2)
+    if p.returncode:
+        err = (p.stderr or p.stdout or "").lower()
+        if any(tok in err for tok in ("rejected", "fetch first", "non-fast-forward")) and _sync_upstream():
+            p = _step("push", "push", tries=2)
     if p.returncode:
         return {"pushed": False, "note": "Committat men inte pushat: " + (p.stderr or p.stdout).strip()[-400:]}
     note = "Pushat till GitHub – webbplatsen byggs om på några minuter."
